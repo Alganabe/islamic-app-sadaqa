@@ -71,11 +71,26 @@ String t(String k)=>_tr[k]?[S.language]??_tr[k]?['ar']??k;
 bool get isAr=>S.language=='ar';
 
 const backgrounds=[
- [Color(0xFF075B43),Color(0xFF10A37F)],[Color(0xFF0B3D2E),Color(0xFF1B7A43)],
- [Color(0xFF0E7490),Color(0xFF14B8A6)],[Color(0xFF1D4ED8),Color(0xFF0EA5E9)],
- [Color(0xFF92400E),Color(0xFFD97706)],[Color(0xFF4C1D95),Color(0xFF7C3AED)],
+ [Color(0xFF075B43),Color(0xFF10A37F)],
+ [Color(0xFF0B3D2E),Color(0xFF14532D)],
+ [Color(0xFF0E7490),Color(0xFF14B8A6)],
+ [Color(0xFF1D4ED8),Color(0xFF0EA5E9)],
+ [Color(0xFF7F1D1D),Color(0xFFDC2626)],
+ [Color(0xFF92400E),Color(0xFFD97706)],
+ [Color(0xFF4C1D95),Color(0xFF7C3AED)],
+ [Color(0xFF9D174D),Color(0xFFEC4899)],
+ [Color(0xFF451A03),Color(0xFF92400E)],
+ [Color(0xFFE7E5E4),Color(0xFFA8A29E)],
+ [Color(0xFF172554),Color(0xFF1E40AF)],
+ [Color(0xFF064E3B),Color(0xFF059669)],
+ [Color(0xFF9A3412),Color(0xFFF97316)],
+ [Color(0xFF1F2937),Color(0xFF6B7280)],
+ [Color(0xFF365314),Color(0xFF65A30D)],
+ [Color(0xFF082F49),Color(0xFF0284C7)],
+ [Color(0xFF7C2D12),Color(0xFFEA580C)],
+ [Color(0xFF111827),Color(0xFFB45309)],
 ];
-const bgNames=['أخضر إسلامي','أخضر داكن','فيروزي','أزرق','ذهبي','بنفسجي ليلي'];
+const bgNames=['أخضر إسلامي','مسجد ليلي','فيروزي','أزرق سماوي','أحمر عنابي','ذهبي','بنفسجي','وردي','بني ترابي','أبيض نوراني','كحلي','زمردي','برتقالي غروب','رمادي حجري','أخضر زيتوني','أزرق بحري','أحمر قرميدي','أسود ذهبي'];
 List<Color> get bgColors=>backgrounds[S.background.clamp(0,backgrounds.length-1)];
 Color get bgPrimary=>bgColors[0];
 Color get bgSecondary=>bgColors[1];
@@ -155,12 +170,18 @@ class NoorApp extends StatelessWidget{
         locale:Locale(s.language),
         theme:base.copyWith(
           colorScheme:ColorScheme.fromSeed(seedColor:bgPrimary,brightness:s.dark?Brightness.dark:Brightness.light,primary:bgPrimary,secondary:bgSecondary),
-          scaffoldBackgroundColor:s.dark?Color.lerp(bgPrimary,Colors.black,0.72):Color.lerp(bgSecondary,Colors.white,0.88),
+          scaffoldBackgroundColor:Colors.transparent,
           appBarTheme:AppBarTheme(backgroundColor:bgPrimary,foregroundColor:Colors.white),
           navigationBarTheme:NavigationBarThemeData(backgroundColor:s.dark?Color.lerp(bgPrimary,Colors.black,0.55):Color.lerp(bgSecondary,Colors.white,0.78),indicatorColor:bgSecondary.withValues(alpha:0.35)),
-          cardTheme:CardThemeData(color:s.dark?Color.lerp(bgPrimary,Colors.black,0.62):Colors.white),
+          cardTheme:CardThemeData(color:s.dark?Color.lerp(bgPrimary,Colors.black,0.45):Colors.white.withValues(alpha:0.94)),
           floatingActionButtonTheme:FloatingActionButtonThemeData(backgroundColor:bgPrimary,foregroundColor:Colors.white)),
-        builder:(context,child)=>Directionality(textDirection:isAr?ui.TextDirection.rtl:ui.TextDirection.ltr,child:child!),
+        builder:(context,child)=>Directionality(textDirection:isAr?ui.TextDirection.rtl:ui.TextDirection.ltr,child:DecoratedBox(
+          decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[bgPrimary,bgSecondary])),
+          child:Stack(children:[
+            const Positioned(top:90,left:-30,child:Icon(Icons.mosque,size:220,color:Colors.white10)),
+            const Positioned(bottom:70,right:-40,child:Icon(Icons.nightlight_round,size:200,color:Colors.white10)),
+            child!,
+          ]))),
         home:const MainPage());
     });
 }
@@ -206,6 +227,64 @@ String hijriDate(DateTime date){
   return '$hd ${months[(hm-1).clamp(0,11)]} $hy هـ';
 }
 
+
+(String,DateTime) nextPrayer(DateTime now){
+  for(final e in prayerList(now)){ if(e.$2.isAfter(now)) return e; }
+  final f=prayerList(now.add(const Duration(days:1))).first; return f;
+}
+int iqamaOffset(String name)=>switch(name){'الفجر'=>20,'الظهر'=>15,'العصر'=>15,'المغرب'=>10,'العشاء'=>15,_=>0};
+String gregorianAr(DateTime d){
+  const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  const days=['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'];
+  return '${days[d.weekday-1]} ${d.day} ${months[d.month-1]} ${d.year} م';
+}
+String countdownText(Duration d){
+  if(d.isNegative)d=Duration.zero;
+  final h=d.inHours,m=d.inMinutes%60,sec=d.inSeconds%60;
+  return '${h.toString().padLeft(2,'0')}:${m.toString().padLeft(2,'0')}:${sec.toString().padLeft(2,'0')}';
+}
+class LiveClockHeader extends StatefulWidget{const LiveClockHeader({super.key});@override State<LiveClockHeader> createState()=>_LiveClockHeaderState();}
+class _LiveClockHeaderState extends State<LiveClockHeader>{
+  late DateTime now; Timer? timer;
+  @override void initState(){super.initState();now=DateTime.now();timer=Timer.periodic(const Duration(seconds:1),(_){if(mounted)setState(()=>now=DateTime.now());});}
+  @override void dispose(){timer?.cancel();super.dispose();}
+  @override Widget build(BuildContext context){
+    final next=nextPrayer(now);
+    return Column(children:[
+      Row(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.location_on,color:gold),Text(S.city,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold))]),
+      const SizedBox(height:6),
+      Text(hijriDate(now),style:const TextStyle(color:Colors.white,fontSize:17)),
+      Text(gregorianAr(now),style:const TextStyle(color:Colors.white70,fontSize:15)),
+      const SizedBox(height:8),
+      Text(DateFormat('HH:mm:ss').format(now),style:const TextStyle(color:Colors.white,fontSize:64,fontWeight:FontWeight.bold,letterSpacing:2)),
+      const Text('﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾',textAlign:TextAlign.center,style:TextStyle(color:gold,fontSize:17,height:1.7)),
+      const SizedBox(height:10),
+      Container(padding:const EdgeInsets.symmetric(horizontal:18,vertical:10),decoration:BoxDecoration(color:Colors.black26,borderRadius:material.BorderRadius.circular(16)),
+        child:Text('الصلاة القادمة: ${next.$1}  ${DateFormat.Hm().format(next.$2)}\nالمتبقي: ${countdownText(next.$2.difference(now))}',
+          textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.bold,height:1.6))),
+    ]);
+  }
+}
+class PrayerTable extends StatelessWidget{const PrayerTable({super.key});
+  @override Widget build(BuildContext context){
+    final now=DateTime.now(); final next=nextPrayer(now);
+    return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
+      Text('${t('prayer')} - ${S.city}',style:TextStyle(color:bgPrimary,fontSize:21,fontWeight:FontWeight.bold)),
+      const Divider(),
+      const Row(children:[Expanded(child:Text('الصلاة',style:TextStyle(fontWeight:FontWeight.bold))),Text('الأذان',style:TextStyle(fontWeight:FontWeight.bold)),SizedBox(width:44),Text('الإقامة',style:TextStyle(fontWeight:FontWeight.bold))]),
+      ...prayerList(now).map((e){
+        final isNext=e.$1==next.$1&&e.$2==next.$2;
+        final iq=e.$2.add(Duration(minutes:iqamaOffset(e.$1)));
+        return Container(margin:const EdgeInsets.symmetric(vertical:3),padding:const EdgeInsets.symmetric(horizontal:10,vertical:9),
+          decoration:BoxDecoration(color:isNext?bgSecondary.withValues(alpha:0.25):null,borderRadius:material.BorderRadius.circular(12),border:isNext?Border.all(color:gold,width:2):null),
+          child:Row(children:[Expanded(child:Text(e.$1,style:TextStyle(fontSize:18,fontWeight:isNext?FontWeight.bold:FontWeight.normal))),
+            Text(DateFormat.Hm().format(e.$2),style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(width:44),
+            Text(e.$1=='الشروق'?'—':DateFormat.Hm().format(iq),style:const TextStyle(fontSize:17))]));
+      }),
+    ])));
+  }
+}
+
 class HomePage extends StatefulWidget{const HomePage({super.key});@override State<HomePage> createState()=>_HomePageState();}
 class _HomePageState extends State<HomePage>{
   String? last;
@@ -214,12 +293,9 @@ class _HomePageState extends State<HomePage>{
     final now=DateTime.now(); final prayers=prayerList(now);
     final next=prayers.where((e)=>e.$2.isAfter(now)).firstOrNull;
     return ListView(padding:const EdgeInsets.all(18),children:[
-      Container(padding:const EdgeInsets.all(28),decoration:BoxDecoration(gradient:LinearGradient(colors:bgColors),borderRadius:material.BorderRadius.circular(22)),
-        child:Column(children:[const Icon(Icons.nightlight_round,color:gold,size:55),const SizedBox(height:12),
-          Text(t('appName'),style:const TextStyle(color:Colors.white,fontSize:30,fontWeight:FontWeight.bold)),
-          Text(hijriDate(now),style:const TextStyle(color:Colors.white,fontSize:17)),
-          if(next!=null)Text('${next.$1} ${DateFormat.Hm().format(next.$2)}',style:const TextStyle(color:gold,fontSize:19,fontWeight:FontWeight.bold)),
-        ])),
+      const LiveClockHeader(),
+      const SizedBox(height:16),
+      const PrayerTable(),
       const SizedBox(height:16),
       Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(children:[
         const Text('صدقة جارية',style:TextStyle(color:green,fontSize:24,fontWeight:FontWeight.bold)),const SizedBox(height:10),
@@ -228,7 +304,6 @@ class _HomePageState extends State<HomePage>{
       if(last!=null)Card(child:ListTile(leading:const Icon(Icons.bookmark,color:green),title:Text(t('last')),subtitle:Text(last!),trailing:const Icon(Icons.chevron_left),onTap:(){
         final parts=last!.split(':');Navigator.push(context,MaterialPageRoute(builder:(_)=>ReaderPage(surah:int.parse(parts[0]),initialVerse:int.parse(parts[1]))));
       })),
-      const SizedBox(height:8),PrayerTimesCard(date:now),
     ]);
   }
 }
@@ -380,7 +455,7 @@ class PrayerPage extends StatefulWidget{const PrayerPage({super.key});@override 
 class _PrayerPageState extends State<PrayerPage>{
   String? error; bool busy=false;
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
-    PrayerTimesCard(date:DateTime.now()),const SizedBox(height:12),
+    const LiveClockHeader(),const SizedBox(height:16),const PrayerTable(),const SizedBox(height:12),
     ElevatedButton.icon(onPressed:busy?null:()async{setState(()=>busy=true);error=await detectLocation();if(mounted)setState(()=>busy=false);},icon:const Icon(Icons.my_location),label:Text(t('autoLocation'))),
     if(error!=null)Padding(padding:const EdgeInsets.all(8),child:Text(error!,style:const TextStyle(color:Colors.red))),
     const SizedBox(height:12),
@@ -479,8 +554,15 @@ class _SettingsPageState extends State<SettingsPage>{
       Container(height:84,decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(18),gradient:LinearGradient(colors:bgColors)),alignment:Alignment.center,
         child:Text(bgNames[s.background.clamp(0,bgNames.length-1)],style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold))),
       const SizedBox(height:12),
-      Wrap(spacing:10,runSpacing:10,children:List.generate(backgrounds.length,(i)=>InkWell(onTap:()=>updateSettings((x)=>x.background=i),borderRadius:material.BorderRadius.circular(14),
-        child:Column(children:[Container(width:64,height:64,decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(14),gradient:LinearGradient(colors:backgrounds[i]),border:s.background==i?Border.all(color:gold,width:4):Border.all(color:Colors.black12)),child:s.background==i?const Icon(Icons.check_circle,color:Colors.white,size:30):null),Text(bgNames[i],style:TextStyle(fontSize:11,fontWeight:s.background==i?FontWeight.bold:FontWeight.normal))])))),
+      GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:backgrounds.length,
+        gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:0.82),
+        itemBuilder:(c,i)=>InkWell(onTap:()=>updateSettings((x)=>x.background=i),borderRadius:material.BorderRadius.circular(16),
+          child:Container(decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(16),gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:backgrounds[i]),border:s.background==i?Border.all(color:gold,width:4):Border.all(color:Colors.white38)),
+            child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+              Icon(s.background==i?Icons.check_circle:Icons.mosque,color:Colors.white,size:34),
+              const SizedBox(height:6),
+              Text(bgNames[i],textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:s.background==i?FontWeight.bold:FontWeight.normal)),
+            ])))),
       const SizedBox(height:16),Text('${t('font')}: ${s.fontSize.round()}'),
       Slider(value:s.fontSize,min:18,max:44,divisions:13,label:'${s.fontSize.round()}',onChanged:(v)=>updateSettings((x)=>x.fontSize=v)),
       SwitchListTile(title:Text(t('notifications')),value:s.notifications,onChanged:(v)async{updateSettings((x)=>x.notifications=v);await schedulePrayerNotifications();}),
