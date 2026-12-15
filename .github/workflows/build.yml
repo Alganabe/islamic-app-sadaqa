@@ -1,0 +1,82 @@
+name: Build Islamic App Sadaqa
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  android-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate missing platforms preserving app code
+        run: |
+          cp lib/main.dart /tmp/main.dart
+          cp pubspec.yaml /tmp/pubspec.yaml
+          cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
+          flutter create --platforms=android,ios,web --org com.alganabe --project-name islamic_app_sadaqa .
+          cp /tmp/main.dart lib/main.dart
+          cp /tmp/pubspec.yaml pubspec.yaml
+          cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/kotlin/com/alganabe/islamicappsadaqa
+          printf 'package com.alganabe.islamicappsadaqa\nimport io.flutter.embedding.android.FlutterActivity\nclass MainActivity : FlutterActivity()\n' > android/app/src/main/kotlin/com/alganabe/islamicappsadaqa/MainActivity.kt
+          rm -rf android/app/src/main/kotlin/com/alganabe/islamic_app_sadaqa
+          sed -i 's/com.alganabe.islamic_app_sadaqa/com.alganabe.islamicappsadaqa/g' android/app/build.gradle.kts
+          sed -i 's/<title>islamic_app_sadaqa<\/title>/<title>التطبيق الإسلامي<\/title>/' web/index.html || true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release
+      - run: flutter build web --release
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk Islamic-App-Sadaqa.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Islamic-App-Sadaqa-APK
+          path: Islamic-App-Sadaqa.apk
+      - name: Publish APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: التطبيق الإسلامي ${{ github.run_number }}
+          body: |
+            صدقة جارية عن روح المرحوم خميس عاشور الجنابي.
+            حمّل Islamic-App-Sadaqa.apk وثبّته على هاتفك.
+          files: Islamic-App-Sadaqa.apk
+      - name: Deploy PWA
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./build/web
+  ios-unsigned:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate iOS
+        run: |
+          cp lib/main.dart /tmp/main.dart
+          cp pubspec.yaml /tmp/pubspec.yaml
+          flutter create --platforms=ios --org com.alganabe --project-name islamic_app_sadaqa .
+          cp /tmp/main.dart lib/main.dart
+          cp /tmp/pubspec.yaml pubspec.yaml
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - name: Zip iOS
+        run: cd build/ios/iphoneos && zip -r Islamic-App-Sadaqa-iOS-unsigned.zip Runner.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Islamic-App-Sadaqa-iOS-unsigned
+          path: build/ios/iphoneos/Islamic-App-Sadaqa-iOS-unsigned.zip
