@@ -190,7 +190,7 @@ class _KhatmaPageState extends State<KhatmaPage>{int juz=0;int days=30;
     Card(child:ListTile(leading:const Icon(Icons.volunteer_activism,color:green),title:const Text('إهداء الختمة'),
       subtitle:const Text('عن روح المرحوم خميس عاشور الجنابي'),trailing:const Icon(Icons.share),
       onTap:()=>copyText(context,'اللهم اجعل ثواب هذه الختمة صدقة جارية عن روح المرحوم خميس عاشور الجنابي، واغفر له وارحمه واجمعنا به في الفردوس الأعلى.'))),
-  ]));}}
+  ]));}
 const libraryData=<String,String>{
  'السيرة النبوية مختصرة':'وُلد النبي محمد ﷺ في مكة عام الفيل، وبُعث رحمة للعالمين، فدعا إلى التوحيد والعدل والرحمة، وهاجر إلى المدينة فأسس مجتمع الإيمان والأخوة، وتوفي ﷺ وقد بلّغ الرسالة وأدى الأمانة.',
  'أحكام الصلاة':'الصلاة عماد الدين، خمس صلوات في اليوم والليلة. شروطها الطهارة واستقبال القبلة ودخول الوقت وستر العورة. أركانها القيام وتكبيرة الإحرام وقراءة الفاتحة والركوع والسجود والتشهد والتسليم.',
@@ -209,7 +209,7 @@ class LibraryPage extends StatelessWidget{const LibraryPage({super.key});
     const SectionTile(icon:Icons.format_quote,title:'الأحاديث النبوية',page:HadithPage()),
     const SectionTile(icon:Icons.volunteer_activism,title:'الأدعية',page:DuasPage()),
     const SectionTile(icon:Icons.star,title:'أسماء الله الحسنى',page:NamesPage()),
-  ]));}}
+  ]));}
 const cardTexts=[
  ('حالة واتساب','﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾\nنور القرآن | صدقة جارية'),
  ('حالة واتساب','اللهم صل وسلم وبارك على نبينا محمد ﷺ'),
@@ -232,7 +232,7 @@ class CardsPage extends StatelessWidget{const CardsPage({super.key});
             Text(e.$2,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold,height:1.8)),
             TextButton.icon(onPressed:()=>copyText(context,e.$2),icon:const Icon(Icons.copy,color:Colors.white),
               label:const Text('نسخ للنشر',style:TextStyle(color:Colors.white))),
-          ])))]));}));}}
+          ])))]));}));}
 class DuaCommunityPage extends StatefulWidget{const DuaCommunityPage({super.key});@override State<DuaCommunityPage> createState()=>_DuaCommunityPageState();}
 class _DuaCommunityPageState extends State<DuaCommunityPage>{List<String> duas=[];final ctrl=TextEditingController();
   @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>duas=p.getStringList('communityDuas')??['اللهم اشف مرضانا ومرضى المسلمين','اللهم ارحم موتانا وموتى المسلمين','اللهم فرج هم المهمومين واقض الدين عن المدينين']);});}
@@ -248,7 +248,7 @@ class _DuaCommunityPageState extends State<DuaCommunityPage>{List<String> duas=[
         trailing:Wrap(children:[IconButton(icon:const Icon(Icons.favorite,color:Colors.red),
           onPressed:()=>copyText(context,'آمين يا رب العالمين\n${duas[i]}','قل آمين وتم النسخ')),
           IconButton(icon:const Icon(Icons.share),onPressed:()=>copyText(context,duas[i]))]))))),
-  ]));}}
+  ]));}
 class WallpapersPage extends StatelessWidget{const WallpapersPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'خلفيات إسلامية',
     body:GridView.builder(padding:const EdgeInsets.all(14),itemCount:backgrounds.length,
@@ -268,7 +268,7 @@ class MosquesPage extends StatelessWidget{const MosquesPage({super.key});
       onPressed:()=>copyText(context,'مسجد قريب مني ${S.city}')),
     const SectionTile(icon:Icons.explore,title:'اتجاه القبلة',page:QiblaPage()),
     const SectionTile(icon:Icons.location_on,title:'تغيير المدينة',page:LocationPage()),
-  ]));}}
+  ]));}
 
 // ---------- fasting / ramadan / fajr / sun times ----------
 class FastingPage extends StatelessWidget{const FastingPage({super.key});
@@ -309,7 +309,7 @@ class _FajrAlarmPageState extends State<FajrAlarmPage>{int before=30;
       setState(()=>before=v.round());final p=await SharedPreferences.getInstance();await p.setInt('fajrBefore',before);}),
     const Card(child:Padding(padding:EdgeInsets.all(14),child:Text('تأكد من تفعيل تنبيهات التطبيق وعدم تقييد البطارية حتى يصلك المنبه في وقته.',style:TextStyle(height:1.8)))),
     const SectionTile(icon:Icons.notifications_active,title:'إعدادات التنبيهات',page:NotificationsPage()),
-  ]));}}
+  ]));}
 class SunTimesPage extends StatelessWidget{const SunTimesPage({super.key});
   @override Widget build(BuildContext context){final now=DateTime.now();final l=prayerList(now);
     final sunrise=l[1].$2;final duhaStart=sunrise.add(const Duration(minutes:20));
@@ -326,8 +326,8 @@ class SunTimesPage extends StatelessWidget{const SunTimesPage({super.key});
       row('نهاية الضحى',duhaEnd,'قبل الظهر بقليل'),
       row('قيام الليل - الثلث الأخير',qiyam,'أفضل وقت للدعاء والاستغفار'),
       row('فجر الغد',tomorrowFajr,''),
-    ]));}}
-
+    ]));}
+}
 // ---------- settings sections ----------
 class SettingsSections extends StatelessWidget{const SettingsSections({super.key});
   @override Widget build(BuildContext context)=>Column(children:[
@@ -349,7 +349,7 @@ class LanguagePage extends StatelessWidget{const LanguagePage({super.key});
     for(final e in [('ar','العربية'),('en','English'),('de','Deutsch')])
       ListTile(title:Text(e.$2),trailing:S.language==e.$1?const Icon(Icons.check_circle,color:gold):null,
         onTap:()=>updateSettings((s)=>s.language=e.$1)),
-  ]));}}
+  ]));}
 class AdhanSettingsPage extends StatefulWidget{const AdhanSettingsPage({super.key});@override State<AdhanSettingsPage> createState()=>_AdhanSettingsPageState();}
 class _AdhanSettingsPageState extends State<AdhanSettingsPage>{double vol=0.8;
   @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>vol=p.getDouble('adhanVolume')??0.8);});}
@@ -366,7 +366,7 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage>{double vol=0.8;
     const TogglePref(title:'تنبيه قبل الأذان',prefKey:'adhanBefore',def:false),
     const SectionTile(icon:Icons.alarm,title:'منبه الفجر',page:FajrAlarmPage()),
     const SectionTile(icon:Icons.warning_amber,title:'الأذان لا يعمل؟ الحلول',page:TroubleshootPage()),
-  ]));}}
+  ]));}
 class NotificationsPage extends StatelessWidget{const NotificationsPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'الويدجت والإشعارات',body:ListView(padding:const EdgeInsets.all(14),children:[
     const TogglePref(title:'إشعار مستمر بموعد الصلاة القادمة',prefKey:'persistentNotif',def:false,subtitle:'يبقى ظاهراً في شريط الإشعارات'),
@@ -379,7 +379,7 @@ class NotificationsPage extends StatelessWidget{const NotificationsPage({super.k
       Text('الصلاة القادمة: ${nextPrayer(DateTime.now()).$1} ${DateFormat.Hm().format(nextPrayer(DateTime.now()).$2)}'),
       const Text('قريباً: ويدجت يعرض مواقيت الصلاة والعد التنازلي على الشاشة الرئيسية.',textAlign:TextAlign.center,style:TextStyle(height:1.8)),
     ]))),
-  ]));}}
+  ]));}
 class FridayPage extends StatefulWidget{const FridayPage({super.key});@override State<FridayPage> createState()=>_FridayPageState();}
 class _FridayPageState extends State<FridayPage>{int count=0;
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'يوم الجمعة والصلاة على النبي ﷺ',
@@ -393,14 +393,14 @@ class _FridayPageState extends State<FridayPage>{int count=0;
       ]))),
       ElevatedButton.icon(icon:const Icon(Icons.menu_book),label:const Text('قراءة سورة الكهف'),
         onPressed:()=>nav(context,const ReaderPage(surah:18))),
-    ]));}}
+    ]));}
 class AdhkarSettingsPage extends StatelessWidget{const AdhkarSettingsPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'إعدادات الأذكار',body:ListView(padding:const EdgeInsets.all(14),children:[
     const TogglePref(title:'تذكير أذكار الصباح',prefKey:'adhkarMorning',def:false),
     const TogglePref(title:'تذكير أذكار المساء',prefKey:'adhkarEvening',def:false),
     const TogglePref(title:'اهتزاز عند إتمام الذكر',prefKey:'adhkarVibrate'),
     const SectionTile(icon:Icons.wb_sunny,title:'فتح الأذكار',page:AdhkarExtraPage()),
-  ]));}}
+  ]));}
 class HelpPage extends StatelessWidget{const HelpPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'شرح ومساعدة',body:ListView(padding:const EdgeInsets.all(14),children:[
     for(final e in [
@@ -411,7 +411,7 @@ class HelpPage extends StatelessWidget{const HelpPage({super.key});
       ('الإعدادات','اللغة، المدينة وطريقة الحساب، الخلفيات، الأذان، التنبيهات، وكل ذلك مجاناً دون حساب.'),
     ])Card(child:ExpansionTile(title:Text(e.$1,style:const TextStyle(fontWeight:FontWeight.bold)),
         children:[Padding(padding:const EdgeInsets.all(16),child:Text(e.$2,style:const TextStyle(height:1.9,fontSize:16)))])),
-  ]));}}
+  ]));}
 class AboutPage extends StatelessWidget{const AboutPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'عن البرنامج',body:ListView(padding:const EdgeInsets.all(16),children:[
     const Icon(Icons.mosque,size:90,color:gold),
@@ -420,7 +420,7 @@ class AboutPage extends StatelessWidget{const AboutPage({super.key});
       textAlign:TextAlign.center,style:TextStyle(fontSize:17,height:1.9)),
     const SectionTile(icon:Icons.support_agent,title:'التواصل والدعم',page:ContactPage()),
     const SectionTile(icon:Icons.share,title:'شارك التطبيق',page:CardsPage()),
-  ]));}}
+  ]));}
 class TroubleshootPage extends StatelessWidget{const TroubleshootPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'هل لا يعمل تطبيق الأذان؟',
     body:ListView(padding:const EdgeInsets.all(16),children:[
@@ -428,7 +428,7 @@ class TroubleshootPage extends StatelessWidget{const TroubleshootPage({super.key
         Card(child:ListTile(leading:const Icon(Icons.check_circle,color:green),title:Text(e,style:const TextStyle(height:1.7)))),
       const SectionTile(icon:Icons.mosque,title:'إعدادات الأذان',page:AdhanSettingsPage()),
       const SectionTile(icon:Icons.location_on,title:'إعدادات المكان والحساب',page:LocationPage()),
-    ]));}}
+    ]));}
 
 // ---------- location dataset (offline) ----------
 // (countryAr, countryEn, cityAr, cityEn, lat, lng, timezone)

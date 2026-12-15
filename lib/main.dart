@@ -595,13 +595,16 @@ class _ReaderPageState extends State<ReaderPage>{
               Text(quran.basmala,textAlign:TextAlign.center,style:TextStyle(fontSize:s.fontSize+2,height:1.8,color:const Color(0xFF075B43),fontWeight:FontWeight.bold)),
             ],
             const SizedBox(height:12),
-            if(ayahCards)Column(children:[for(var v=start;v<=end;v++)Card(color:Colors.white70,child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
-              RichText(textAlign:TextAlign.center,textDirection:ui.TextDirection.rtl,text:TextSpan(children:[...tajweedSpans(verseTextClean(surah,v),s.fontSize),TextSpan(text:quran.getVerseEndSymbol(v,arabicNumeral:true),style:TextStyle(fontSize:s.fontSize*0.85,color:const Color(0xFF92400E),fontWeight:FontWeight.bold))])),
-              Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-                IconButton(icon:Icon(bookmarks.contains('$surah:$v')?Icons.bookmark:Icons.bookmark_border),onPressed:()=>_toggleBookmark(v)),
-                IconButton(icon:const Icon(Icons.share),onPressed:()async{await Clipboard.setData(ClipboardData(text:'${verseTextClean(surah,v)} [${quran.getSurahNameArabic(surah)} $v]'));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ الآية')));}),
-                IconButton(icon:const Icon(Icons.play_circle),onPressed:()async{await player.setUrl(quran.getAudioURLByVerse(surah,v,reciter:reciters[S.reciter].reciter));await player.play();}),
-              ])]))])
+            if(ayahCards)Column(children:[
+              for(var v=start;v<=end;v++)Card(color:Colors.white70,child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+                RichText(textAlign:TextAlign.center,textDirection:ui.TextDirection.rtl,text:TextSpan(children:[...tajweedSpans(verseTextClean(surah,v),s.fontSize),TextSpan(text:quran.getVerseEndSymbol(v,arabicNumeral:true),style:TextStyle(fontSize:s.fontSize*0.85,color:const Color(0xFF92400E),fontWeight:FontWeight.bold))])),
+                Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+                  IconButton(icon:Icon(bookmarks.contains('$surah:$v')?Icons.bookmark:Icons.bookmark_border),onPressed:()=>_toggleBookmark(v)),
+                  IconButton(icon:const Icon(Icons.share),onPressed:()async{await Clipboard.setData(ClipboardData(text:'${verseTextClean(surah,v)} [${quran.getSurahNameArabic(surah)} $v]'));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ الآية')));}),
+                  IconButton(icon:const Icon(Icons.play_circle),onPressed:()async{await player.setUrl(quran.getAudioURLByVerse(surah,v,reciter:reciters[S.reciter].reciter));await player.play();}),
+                ])
+              ])))
+            ])
             else RichText(textAlign:TextAlign.justify,textDirection:ui.TextDirection.rtl,text:TextSpan(children:spans)),
             const SizedBox(height:16),
             Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
