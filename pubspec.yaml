@@ -17,6 +17,7 @@ dependencies:
   quran: ^1.2.3
   shared_preferences: ^2.3.3
   timezone: ^0.10.0
+  image: ^4.5.4
 dev_dependencies:
   flutter_test:
     sdk: flutter
