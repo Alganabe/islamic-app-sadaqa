@@ -15,6 +15,9 @@ import 'package:quran/quran.dart' as quran;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+import 'dart:convert';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:url_launcher/url_launcher.dart';
 
 const green = Color(0xFF075B43);
 const gold = Color(0xFFD8B45A);
@@ -65,7 +68,9 @@ const _tr = <String,Map<String,String>>{
  'surahs':{'ar':'السور','en':'Surahs','de':'Suren'},'juz':{'ar':'الأجزاء','en':'Juz','de':'Juz'},
  'repeat':{'ar':'التكرار','en':'Repeat','de':'Wiederholung'},'download':{'ar':'تحميل للاستماع دون إنترنت','en':'Download for offline','de':'Offline herunterladen'},
  'autoLocation':{'ar':'تحديد الموقع تلقائياً','en':'Detect location','de':'Standort erkennen'},
- 'appName':{'ar':'صلاتك','en':'Salatuk','de':'Salatuk'},
+ 'appName':{'ar':'نور القرآن','en':'Noor Al-Quran','de':'Noor Al-Quran'},
+ 'hadith':{'ar':'الأحاديث النبوية','en':'Prophetic Hadith','de':'Hadith'},
+ 'contact':{'ar':'التواصل والدعم','en':'Contact & Support','de':'Kontakt & Support'},,
 };
 String t(String k)=>_tr[k]?[S.language]??_tr[k]?['ar']??k;
 bool get isAr=>S.language=='ar';
@@ -90,10 +95,76 @@ const backgrounds=[
  [Color(0xFF7C2D12),Color(0xFFEA580C)],
  [Color(0xFF111827),Color(0xFFB45309)],
 ];
-const bgNames=['أخضر إسلامي','مسجد ليلي','فيروزي','أزرق سماوي','أحمر عنابي','ذهبي','بنفسجي','وردي','بني ترابي','أبيض نوراني','كحلي','زمردي','برتقالي غروب','رمادي حجري','أخضر زيتوني','أزرق بحري','أحمر قرميدي','أسود ذهبي'];
+const bgNames=['مسجد وهلال','مكة ليلاً','قباب فيروزية','مآذن سماوية','سجادة حمراء','فوانيس ذهبية','ليلة بنفسجية','غروب وردي','مسجد ترابي','نور أبيض','سماء كحلية','قبة زمردية','غروب برتقالي','حجر رمادي','زيتون أخضر','بحر أزرق','قرميد أحمر','أسود وذهبي'];
 List<Color> get bgColors=>backgrounds[S.background.clamp(0,backgrounds.length-1)];
 Color get bgPrimary=>bgColors[0];
 Color get bgSecondary=>bgColors[1];
+
+
+class SceneBackground extends StatelessWidget{
+  final int index; const SceneBackground({super.key,required this.index});
+  @override Widget build(BuildContext context)=>CustomPaint(painter:_ScenePainter(index),size:Size.infinite);
+}
+class _ScenePainter extends CustomPainter{
+  final int index; _ScenePainter(this.index);
+  @override void paint(Canvas canvas,Size size){
+    final colors=backgrounds[index.clamp(0,backgrounds.length-1)];
+    final rect=Offset.zero&size;
+    canvas.drawRect(rect,Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:colors).createShader(rect));
+    final rnd=math.Random(index*37+11);
+    final star=Paint()..color=Colors.white.withValues(alpha:0.75);
+    for(var i=0;i<70;i++){canvas.drawCircle(Offset(rnd.nextDouble()*size.width,rnd.nextDouble()*size.height*0.55),rnd.nextDouble()*1.6+0.4,star);}
+    // crescent moon
+    final moonC=Offset(size.width*(0.68+0.05*(index%3)),size.height*0.16);
+    canvas.drawCircle(moonC,size.width*0.11,Paint()..color=gold.withValues(alpha:0.95));
+    canvas.drawCircle(moonC+Offset(size.width*0.045,-size.width*0.02),size.width*0.10,Paint()..color=colors[0].withValues(alpha:0.92));
+    // faint geometric pattern
+    final pat=Paint()..color=Colors.white.withValues(alpha:0.05)..style=PaintingStyle.stroke..strokeWidth=1.2;
+    final step=size.width/6;
+    for(var x=0.0;x<size.width+step;x+=step){for(var y=0.0;y<size.height;y+=step){
+      final path=Path()..moveTo(x,y+step/2)..lineTo(x+step/2,y)..lineTo(x+step,y+step/2)..lineTo(x+step/2,y+step)..close();
+      canvas.drawPath(path,pat);}}
+    // mosque skyline silhouette
+    final sil=Paint()..color=Colors.black.withValues(alpha:0.42);
+    final base=size.height*0.98; final u=size.width/100;
+    void dome(double cx,double w,double h){
+      canvas.drawRect(Rect.fromLTRB(cx-w/2,base-h,cx+w/2,base),sil);
+      final path=Path()..moveTo(cx-w/2,base-h)..quadraticBezierTo(cx,base-h-w*0.95,cx+w/2,base-h)..close();
+      canvas.drawPath(path,sil);
+      canvas.drawRect(Rect.fromLTRB(cx-1.2,base-h-w*0.62,cx+1.2,base-h-w*0.34),sil);
+      canvas.drawCircle(Offset(cx,base-h-w*0.66),3.2,sil);
+    }
+    void minaret(double cx,double h){
+      canvas.drawRect(Rect.fromLTRB(cx-2.4*u,base-h,cx+2.4*u,base),sil);
+      canvas.drawRect(Rect.fromLTRB(cx-4*u,base-h*0.72,cx+4*u,base-h*0.72+5),sil);
+      final path=Path()..moveTo(cx-4.5*u,base-h)..lineTo(cx,base-h-9*u)..lineTo(cx+4.5*u,base-h)..close();
+      canvas.drawPath(path,sil);
+    }
+    final v=index%4;
+    dome(size.width*0.5,size.width*0.46,size.height*(0.20+0.02*v));
+    dome(size.width*0.16,size.width*0.30,size.height*0.13);
+    dome(size.width*0.85,size.width*0.28,size.height*0.15);
+    minaret(size.width*0.07,size.height*0.42);
+    minaret(size.width*0.94,size.height*0.46);
+    if(v==1||v==3){minaret(size.width*0.30,size.height*0.34);minaret(size.width*0.71,size.height*0.34);}
+    canvas.drawRect(Rect.fromLTRB(0,base-4,size.width,size.height),sil);
+    // warm windows
+    final win=Paint()..color=gold.withValues(alpha:0.85);
+    for(var i=0;i<26;i++){final x=rnd.nextDouble()*size.width;final y=base-size.height*0.16+rnd.nextDouble()*size.height*0.13;
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x,y,3.4,6),const Radius.circular(2)),win);}
+    // hanging lanterns on some themes
+    if(index%3==0){
+      for(final fx in [0.14,0.86]){
+        final x=size.width*fx; final top=size.height*0.05;
+        canvas.drawLine(Offset(x,0),Offset(x,top+18),Paint()..color=gold.withValues(alpha:0.8)..strokeWidth=1.4);
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x-11,top+18,22,34),const Radius.circular(9)),Paint()..color=gold.withValues(alpha:0.28));
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x-11,top+18,22,34),const Radius.circular(9)),Paint()..color=gold..style=PaintingStyle.stroke..strokeWidth=1.6);
+        canvas.drawCircle(Offset(x,top+35),5,Paint()..color=Colors.amber.withValues(alpha:0.95));
+      }
+    }
+  }
+  @override bool shouldRepaint(_ScenePainter old)=>old.index!=index;
+}
 
 class ReciterInfo{final String name;final quran.Reciter reciter;const ReciterInfo(this.name,this.reciter);}
 const reciters=[
@@ -155,7 +226,7 @@ Future<void> schedulePrayerNotifications() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   FlutterError.onError=(details){FlutterError.presentError(details);};
-  ErrorWidget.builder=(details)=>const MaterialApp(home:Scaffold(body:Center(child:Text('صلاتك',style:TextStyle(fontSize:28,fontWeight:FontWeight.bold)))));
+  ErrorWidget.builder=(details)=>const MaterialApp(home:Scaffold(body:Center(child:Text('نور القرآن',style:TextStyle(fontSize:28,fontWeight:FontWeight.bold)))));
   // Render first frame immediately; never block splash on plugins/storage.
   runApp(const NoorApp());
   unawaited(_deferredInit());
@@ -181,13 +252,7 @@ class NoorApp extends StatelessWidget{
           navigationBarTheme:NavigationBarThemeData(backgroundColor:s.dark?Color.lerp(bgPrimary,Colors.black,0.55):Color.lerp(bgSecondary,Colors.white,0.78),indicatorColor:bgSecondary.withValues(alpha:0.35)),
           cardTheme:CardThemeData(color:s.dark?Color.lerp(bgPrimary,Colors.black,0.45):Colors.white.withValues(alpha:0.94)),
           floatingActionButtonTheme:FloatingActionButtonThemeData(backgroundColor:bgPrimary,foregroundColor:Colors.white)),
-        builder:(context,child)=>Directionality(textDirection:isAr?ui.TextDirection.rtl:ui.TextDirection.ltr,child:DecoratedBox(
-          decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[bgPrimary,bgSecondary])),
-          child:Stack(children:[
-            const Positioned(top:90,left:-30,child:Icon(Icons.mosque,size:220,color:Colors.white10)),
-            const Positioned(bottom:70,right:-40,child:Icon(Icons.nightlight_round,size:200,color:Colors.white10)),
-            child!,
-          ]))),
+        builder:(context,child)=>Directionality(textDirection:isAr?ui.TextDirection.rtl:ui.TextDirection.ltr,child:Stack(children:[Positioned.fill(child:SceneBackground(index:s.background)),child!])),
         home:const MainPage());
     });
 }
@@ -206,6 +271,9 @@ class _MainPageState extends State<MainPage>{
         ListTile(leading:const Icon(Icons.menu_book),title:Text(t('quran')),onTap:(){setState(()=>tab=1);Navigator.pop(context);}),
         ListTile(leading:const Icon(Icons.headphones),title:Text(t('audio')),onTap:(){setState(()=>tab=2);Navigator.pop(context);}),
         ListTile(leading:const Icon(Icons.access_time),title:Text(t('prayer')),onTap:(){setState(()=>tab=3);Navigator.pop(context);}),
+        ListTile(leading:const Icon(Icons.format_quote),title:Text(t('hadith')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const HadithPage()));}),
+        ListTile(leading:const Icon(Icons.volunteer_activism),title:Text(t('duas')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const DuasPage()));}),
+        ListTile(leading:const Icon(Icons.support_agent),title:Text(t('contact')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const ContactPage()));}),
         ListTile(leading:const Icon(Icons.settings),title:Text(t('settings')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsPage()));}),
       ])),
       body:pages[tab],
@@ -377,9 +445,33 @@ class _BookmarksListState extends State<BookmarksList>{
         onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ReaderPage(surah:s,initialVerse:v)))));});
 }
 
+
+String verseTextClean(int surah,int verse){
+  var text=quran.getVerse(surah,verse);
+  if(verse==1&&surah!=1&&surah!=9){
+    final words=text.split(' ');
+    if(words.length>4){
+      final head=normalize(words.take(4).join(' ').replaceAll('ٱ','ا'));
+      if(head.contains('بسم')&&head.contains('الرحمن')) text=words.skip(4).join(' ');
+    }
+  }
+  return text;
+}
+List<TextSpan> tajweedSpans(String text,double fontSize){
+  final spans=<TextSpan>[];
+  for(final w in text.split(' ')){
+    final n=normalize(w.replaceAll('ٱ','ا'));
+    final isAllah=n=='الله'||n=='لله'||n=='بالله';
+    spans.add(TextSpan(text:'$w ',style:TextStyle(fontSize:fontSize,height:2.1,color:isAllah?const Color(0xFFB91C1C):const Color(0xFF1F2937),fontWeight:isAllah?FontWeight.bold:FontWeight.normal)));
+  }
+  return spans;
+}
 class ReaderPage extends StatefulWidget{final int surah;final int initialVerse;const ReaderPage({super.key,required this.surah,this.initialVerse=1});@override State<ReaderPage> createState()=>_ReaderPageState();}
 class _ReaderPageState extends State<ReaderPage>{
   late int surah=widget.surah; Set<String> bookmarks={};
+  static const perPage=10;
+  late int page=(widget.initialVerse-1)~/perPage;
+  int get pageCount=>(quran.getVerseCount(surah)+perPage-1)~/perPage;
   @override void initState(){super.initState();_load();_saveLast(widget.initialVerse);}
   Future<void> _load() async {final p=await SharedPreferences.getInstance();if(mounted)setState(()=>bookmarks=(p.getStringList('bookmarks')??[]).toSet());}
   Future<void> _saveLast(int verse) async {final p=await SharedPreferences.getInstance();await p.setString('last','$surah:$verse');}
@@ -387,30 +479,55 @@ class _ReaderPageState extends State<ReaderPage>{
     final key='$surah:$verse'; bookmarks.contains(key)?bookmarks.remove(key):bookmarks.add(key);
     final p=await SharedPreferences.getInstance();await p.setStringList('bookmarks',bookmarks.toList());setState((){});
   }
-  @override Widget build(BuildContext context)=>ValueListenableBuilder<AppSettings>(valueListenable:settingsNotifier,builder:(context,s,_)=>
-    Scaffold(appBar:AppBar(title:Text(quran.getSurahNameArabic(surah)),actions:[
+  void _goSurah(int delta){final n=surah+delta;if(n<1||n>114)return;setState((){surah=n;page=0;});_saveLast(1);}
+  @override Widget build(BuildContext context)=>ValueListenableBuilder<AppSettings>(valueListenable:settingsNotifier,builder:(context,s,_){
+    final total=quran.getVerseCount(surah);
+    final start=page*perPage+1; final end=math.min(total,start+perPage-1);
+    final spans=<TextSpan>[];
+    for(var v=start;v<=end;v++){
+      spans.addAll(tajweedSpans(verseTextClean(surah,v),s.fontSize));
+      spans.add(TextSpan(text:'${quran.getVerseEndSymbol(v,arabicNumeral:true)}  ',style:TextStyle(fontSize:s.fontSize*0.85,color:const Color(0xFF92400E),fontWeight:FontWeight.bold)));
+    }
+    return Scaffold(appBar:AppBar(title:Text('سورة ${quran.getSurahNameArabic(surah)}'),actions:[
       IconButton(icon:const Icon(Icons.text_decrease),onPressed:()=>updateSettings((x)=>x.fontSize=(x.fontSize-2).clamp(18,44))),
       IconButton(icon:const Icon(Icons.text_increase),onPressed:()=>updateSettings((x)=>x.fontSize=(x.fontSize+2).clamp(18,44))),
+      IconButton(icon:Icon(bookmarks.contains('$surah:$start')?Icons.bookmark:Icons.bookmark_border),onPressed:()=>_toggleBookmark(start)),
+      IconButton(icon:const Icon(Icons.play_circle),onPressed:()async{
+        await player.setLoopMode(S.repeat==2?LoopMode.one:LoopMode.off);
+        await player.setUrl(quran.getAudioURLByVerse(surah,start,reciter:reciters[S.reciter].reciter));await player.play();}),
     ]),body:Column(children:[
-      if(surah!=1&&surah!=9)Padding(padding:const EdgeInsets.all(16),child:Text(quran.basmala,textAlign:TextAlign.center,style:TextStyle(fontSize:s.fontSize,height:1.8))),
-      Expanded(child:ListView.builder(itemCount:quran.getVerseCount(surah),itemBuilder:(c,i){
-        final verse=i+1;final selected=verse==widget.initialVerse;
-        return Card(color:selected?gold.withValues(alpha:.18):null,margin:const EdgeInsets.symmetric(horizontal:12,vertical:5),
-          child:ListTile(onTap:()=>_saveLast(verse),
-            title:Text('${quran.getVerse(surah,verse)} ${quran.getVerseEndSymbol(verse,arabicNumeral:true)}',textAlign:TextAlign.right,style:TextStyle(fontSize:s.fontSize,height:2)),
-            subtitle:Row(mainAxisAlignment:MainAxisAlignment.end,children:[
-              IconButton(icon:Icon(bookmarks.contains('$surah:$verse')?Icons.bookmark:Icons.bookmark_border,color:green),onPressed:()=>_toggleBookmark(verse)),
-              IconButton(icon:const Icon(Icons.play_circle,color:green),onPressed:()async{
-                await player.setLoopMode(S.repeat==2?LoopMode.one:LoopMode.off);
-                await player.setUrl(quran.getAudioURLByVerse(surah,verse,reciter:reciters[S.reciter].reciter));await player.play();
-              }),
-            ])));
-      })),
+      Expanded(child:SingleChildScrollView(padding:const EdgeInsets.all(12),child:Container(
+        decoration:BoxDecoration(color:const Color(0xFFFFFBEB),borderRadius:material.BorderRadius.circular(18),
+          border:Border.all(color:const Color(0xFFB45309),width:3),
+          boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:0.35),blurRadius:14,offset:const Offset(0,6))]),
+        child:Container(margin:const EdgeInsets.all(7),padding:const EdgeInsets.symmetric(horizontal:18,vertical:16),
+          decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(12),border:Border.all(color:const Color(0xFFD8B45A),width:1.6)),
+          child:Column(children:[
+            Container(padding:const EdgeInsets.symmetric(horizontal:26,vertical:8),
+              decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF075B43),Color(0xFF0E7490),Color(0xFF075B43)]),borderRadius:material.BorderRadius.circular(30),border:Border.all(color:gold,width:1.6)),
+              child:Text('سورة ${quran.getSurahNameArabic(surah)}',style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.bold))),
+            if(surah!=1&&surah!=9&&page==0)...[
+              const SizedBox(height:14),
+              Text(quran.basmala,textAlign:TextAlign.center,style:TextStyle(fontSize:s.fontSize+2,height:1.8,color:const Color(0xFF075B43),fontWeight:FontWeight.bold)),
+            ],
+            const SizedBox(height:12),
+            RichText(textAlign:TextAlign.justify,textDirection:ui.TextDirection.rtl,text:TextSpan(children:spans)),
+            const SizedBox(height:16),
+            Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+              Text('الآيات $start - $end',style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold)),
+              Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:3),decoration:BoxDecoration(border:Border.all(color:gold),borderRadius:material.BorderRadius.circular(14)),
+                child:Text('${page+1} / $pageCount',style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold))),
+              Text('$total آية',style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold)),
+            ]),
+          ]))))),
       Padding(padding:const EdgeInsets.all(10),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-        ElevatedButton.icon(onPressed:surah>1?(){setState(()=>surah--);_saveLast(1);}:null,icon:const Icon(Icons.arrow_forward),label:const Text('السابقة')),
-        ElevatedButton.icon(onPressed:surah<114?(){setState(()=>surah++);_saveLast(1);}:null,icon:const Icon(Icons.arrow_back),label:const Text('التالية')),
+        ElevatedButton.icon(onPressed:page>0?(){setState(()=>page--);_saveLast(page*perPage+1);}:null,icon:const Icon(Icons.arrow_forward),label:const Text('الصفحة السابقة')),
+        IconButton(icon:const Icon(Icons.skip_next),tooltip:'السورة السابقة',onPressed:surah>1?()=>_goSurah(-1):null),
+        IconButton(icon:const Icon(Icons.skip_previous),tooltip:'السورة التالية',onPressed:surah<114?()=>_goSurah(1):null),
+        ElevatedButton.icon(onPressed:page<pageCount-1?(){setState(()=>page++);_saveLast(page*perPage+1);}:null,icon:const Icon(Icons.arrow_back),label:const Text('الصفحة التالية')),
       ])),
-    ])));
+    ]));
+  });
 }
 
 class AudioPage extends StatefulWidget{const AudioPage({super.key});@override State<AudioPage> createState()=>_AudioPageState();}
@@ -489,19 +606,112 @@ const adhkarData=<String,List<(String,int)>>{
  'أذكار الاستيقاظ':[('الحمد لله الذي أحيانا بعد ما أماتنا وإليه النشور',1),('لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، الحمد لله وسبحان الله والله أكبر',1)],
  'أذكار بعد الصلاة':[('أستغفر الله',3),('اللهم أنت السلام ومنك السلام تباركت يا ذا الجلال والإكرام',1),('سبحان الله',33),('الحمد لله',33),('الله أكبر',33)],
 };
-const duas=[
- 'اللهم اغفر لوالدنا خميس عاشور الجنابي وارحمه وعافه واعف عنه، وأكرم نزله ووسع مدخله، واجعل قبره روضة من رياض الجنة.',
- 'ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار.',
- 'اللهم إني أسألك العفو والعافية في الدنيا والآخرة.',
- 'يا مقلب القلوب ثبت قلبي على دينك.',
- 'اللهم اغفر لي ولوالدي وللمؤمنين والمؤمنات الأحياء منهم والأموات.',
- 'اللهم اهدنا فيمن هديت، وعافنا فيمن عافيت، وتولنا فيمن توليت.',
- 'حسبنا الله ونعم الوكيل.',
- 'اللهم صل وسلم وبارك على نبينا محمد وعلى آله وصحبه أجمعين.',
-];
+
+const duaCategories=<String,List<String>>{
+ 'أدعية للوالدين والمتوفين':[
+  'اللهم اغفر لوالدنا خميس عاشور الجنابي وارحمه وعافه واعف عنه، وأكرم نزله ووسع مدخله، واجعل قبره روضة من رياض الجنة.',
+  'اللهم اغفر لي ولوالدي وللمؤمنين والمؤمنات الأحياء منهم والأموات.',
+  'اللهم اجعل قبره نوراً وسروراً، وافتح له باباً إلى الجنة لا يُسد.',
+  'اللهم آنس وحشته وارحم غربته، وتجاوز عن سيئاته، واجمعنا به في الفردوس الأعلى.',
+  'رب ارحمهما كما ربياني صغيراً.',
+  'اللهم من مات من المسلمين فاغفر له وارحمه واعف عنه وأكرم نزله.'],
+ 'أدعية من القرآن':[
+  'ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار.',
+  'ربنا لا تزغ قلوبنا بعد إذ هديتنا وهب لنا من لدنك رحمة إنك أنت الوهاب.',
+  'رب اشرح لي صدري ويسر لي أمري واحلل عقدة من لساني يفقهوا قولي.',
+  'ربنا ظلمنا أنفسنا وإن لم تغفر لنا وترحمنا لنكونن من الخاسرين.',
+  'حسبنا الله ونعم الوكيل.',
+  'ربنا أفرغ علينا صبراً وثبت أقدامنا وانصرنا على القوم الكافرين.'],
+ 'العفو والعافية':[
+  'اللهم إني أسألك العفو والعافية في الدنيا والآخرة.',
+  'اللهم عافني في بدني، اللهم عافني في سمعي، اللهم عافني في بصري، لا إله إلا أنت.',
+  'اللهم إني أعوذ بك من البرص والجنون والجذام ومن سيئ الأسقام.',
+  'اللهم رب الناس أذهب البأس، اشف أنت الشافي، لا شفاء إلا شفاؤك شفاءً لا يغادر سقماً.',
+  'يا مقلب القلوب ثبت قلبي على دينك.',
+  'اللهم مصرف القلوب صرف قلوبنا على طاعتك.'],
+ 'الرزق وقضاء الحاجة':[
+  'اللهم اكفني بحلالك عن حرامك، وأغنني بفضلك عمن سواك.',
+  'اللهم إني أعوذ بك من الهم والحزن، والعجز والكسل، والبخل والجبن، وضلع الدين وغلبة الرجال.',
+  'لا إله إلا أنت سبحانك إني كنت من الظالمين.',
+  'اللهم لا سهل إلا ما جعلته سهلاً، وأنت تجعل الحزن إذا شئت سهلاً.',
+  'اللهم ارزقني رزقاً حلالاً طيباً واسعاً مباركاً فيه.',
+  'يا حي يا قيوم برحمتك أستغيث، أصلح لي شأني كله ولا تكلني إلى نفسي طرفة عين.'],
+ 'الهداية والثبات':[
+  'اللهم اهدنا فيمن هديت، وعافنا فيمن عافيت، وتولنا فيمن توليت، وبارك لنا فيما أعطيت.',
+  'اللهم إني أسألك الهدى والتقى والعفاف والغنى.',
+  'اللهم أعني على ذكرك وشكرك وحسن عبادتك.',
+  'اللهم حبب إلينا الإيمان وزينه في قلوبنا، وكره إلينا الكفر والفسوق والعصيان.',
+  'اللهم اجعل القرآن العظيم ربيع قلوبنا ونور صدورنا وجلاء أحزاننا وذهاب همومنا.',
+  'اللهم إني أسألك علماً نافعاً ورزقاً طيباً وعملاً متقبلاً.'],
+ 'الاستغفار والتوبة':[
+  'أستغفر الله العظيم الذي لا إله إلا هو الحي القيوم وأتوب إليه.',
+  'اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي وأبوء بذنبي فاغفر لي، فإنه لا يغفر الذنوب إلا أنت.',
+  'رب اغفر لي وتب علي إنك أنت التواب الرحيم.',
+  'اللهم اغفر لي ذنبي كله، دقه وجله، وأوله وآخره، وعلانيته وسره.',
+  'اللهم إنك عفو تحب العفو فاعف عني.',
+  'أستغفر الله وأتوب إليه في اليوم مائة مرة.'],
+ 'السفر والخروج من البيت':[
+  'بسم الله، توكلت على الله، ولا حول ولا قوة إلا بالله.',
+  'الله أكبر، الله أكبر، الله أكبر، سبحان الذي سخر لنا هذا وما كنا له مقرنين، وإنا إلى ربنا لمنقلبون. اللهم إنا نسألك في سفرنا هذا البر والتقوى، ومن العمل ما ترضى.',
+  'اللهم أنت الصاحب في السفر، والخليفة في الأهل، اللهم اصحبنا في سفرنا واخلفنا في أهلنا.',
+  'أعوذ بكلمات الله التامات من شر ما خلق.',
+  'اللهم احفظني ومن معي في سفرنا، وردنا إلى أهلنا سالمين غانمين.',
+  'توكلت على الحي الذي لا يموت، والحمد لله الذي لم يتخذ ولداً ولم يكن له شريك في الملك.'],
+ 'الصلاة على النبي ﷺ':[
+  'اللهم صل وسلم وبارك على نبينا محمد وعلى آله وصحبه أجمعين.',
+  'اللهم صل على محمد وعلى آل محمد، كما صليت على إبراهيم وعلى آل إبراهيم، إنك حميد مجيد. اللهم بارك على محمد وعلى آل محمد، كما باركت على إبراهيم وعلى آل إبراهيم، إنك حميد مجيد.',
+  'اللهم رب هذه الدعوة التامة والصلاة القائمة، آت محمداً الوسيلة والفضيلة، وابعثه مقاماً محموداً الذي وعدته.',
+  'جزى الله عنا نبينا محمداً ما هو أهله.',
+  'اللهم صل على محمد عدد ما ذكره الذاكرون، وصل على محمد عدد ما غفل عن ذكره الغافلون.',
+  'اللهم اجمعنا بنبينا محمد ﷺ في الفردوس الأعلى واسقنا من حوضه شربة لا نظمأ بعدها أبداً.'],
+};
+const hadithData=<String,List<(String,String)>>{
+ 'الإيمان والنية':[
+  ('إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى','متفق عليه'),
+  ('بني الإسلام على خمس: شهادة أن لا إله إلا الله وأن محمداً رسول الله، وإقام الصلاة، وإيتاء الزكاة، والحج، وصوم رمضان','متفق عليه'),
+  ('لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه','متفق عليه'),
+  ('الدين النصيحة','رواه مسلم'),
+  ('من كان يؤمن بالله واليوم الآخر فليقل خيراً أو ليصمت','متفق عليه'),
+  ('المسلم من سلم المسلمون من لسانه ويده','متفق عليه')],
+ 'الصلاة والعبادة':[
+  ('أرأيتم لو أن نهراً بباب أحدكم يغتسل منه كل يوم خمس مرات، هل يبقى من درنه شيء؟ قالوا: لا يبقى من درنه شيء، قال: فذلك مثل الصلوات الخمس، يمحو الله بهن الخطايا','متفق عليه'),
+  ('أحب الأعمال إلى الله أدومها وإن قل','متفق عليه'),
+  ('الطهور شطر الإيمان، والحمد لله تملأ الميزان','رواه مسلم'),
+  ('من صلى البردين دخل الجنة','متفق عليه'),
+  ('أقرب ما يكون العبد من ربه وهو ساجد، فأكثروا الدعاء','رواه مسلم'),
+  ('عليك بكثرة السجود لله، فإنك لا تسجد لله سجدة إلا رفعك الله بها درجة وحط عنك بها خطيئة','رواه مسلم')],
+ 'القرآن والذكر':[
+  ('خيركم من تعلم القرآن وعلمه','رواه البخاري'),
+  ('اقرؤوا القرآن فإنه يأتي يوم القيامة شفيعاً لأصحابه','رواه مسلم'),
+  ('كلمتان خفيفتان على اللسان، ثقيلتان في الميزان، حبيبتان إلى الرحمن: سبحان الله وبحمده، سبحان الله العظيم','متفق عليه'),
+  ('لأن أقول: سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر، أحب إلي مما طلعت عليه الشمس','رواه مسلم'),
+  ('من قرأ حرفاً من كتاب الله فله به حسنة، والحسنة بعشر أمثالها','رواه الترمذي'),
+  ('مثل الذي يذكر ربه والذي لا يذكر ربه مثل الحي والميت','متفق عليه')],
+ 'الأخلاق والمعاملة':[
+  ('إنما بعثت لأتمم مكارم الأخلاق','رواه أحمد'),
+  ('تبسمك في وجه أخيك لك صدقة','رواه الترمذي'),
+  ('من غدا إلى المسجد أو راح أعد الله له في الجنة نزلاً كلما غدا أو راح','متفق عليه'),
+  ('اتق الله حيثما كنت، وأتبع السيئة الحسنة تمحها، وخالق الناس بخلق حسن','رواه الترمذي'),
+  ('لا تحاسدوا ولا تناجشوا ولا تباغضوا ولا تدابروا، وكونوا عباد الله إخواناً','متفق عليه'),
+  ('الكلمة الطيبة صدقة','متفق عليه')],
+ 'الصدقة والبر':[
+  ('الصدقة تطفئ الخطيئة كما يطفئ الماء النار','رواه الترمذي'),
+  ('ما نقصت صدقة من مال','رواه مسلم'),
+  ('من بنى مسجداً يبتغي به وجه الله بنى الله له مثله في الجنة','متفق عليه'),
+  ('إذا مات الإنسان انقطع عمله إلا من ثلاث: صدقة جارية، أو علم ينتفع به، أو ولد صالح يدعو له','رواه مسلم'),
+  ('أحب الناس إلى الله أنفعهم للناس','رواه الطبراني'),
+  ('من نفس عن مؤمن كربة من كرب الدنيا نفس الله عنه كربة من كرب يوم القيامة','رواه مسلم')],
+ 'الدعاء والاستغفار':[
+  ('الدعاء هو العبادة','رواه الترمذي'),
+  ('والله إني لأستغفر الله وأتوب إليه في اليوم أكثر من سبعين مرة','رواه البخاري'),
+  ('من لزم الاستغفار جعل الله له من كل هم فرجاً، ومن كل ضيق مخرجاً، ورزقه من حيث لا يحتسب','رواه أبو داود'),
+  ('سيد الاستغفار أن تقول: اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك...','رواه البخاري'),
+  ('لا حول ولا قوة إلا بالله كنز من كنوز الجنة','متفق عليه'),
+  ('من قال سبحان الله وبحمده في يوم مائة مرة حطت خطاياه وإن كانت مثل زبد البحر','متفق عليه')],
+};
 class MorePage extends StatelessWidget{const MorePage({super.key});
   @override Widget build(BuildContext context){
-    final items=[(Icons.wb_sunny,t('adhkar'),const AdhkarPage()),(Icons.fingerprint,t('tasbih'),const TasbihPage()),(Icons.explore,t('qibla'),const QiblaPage()),(Icons.volunteer_activism,t('duas'),const DuasPage()),(Icons.calendar_month,t('hijri'),const HijriPage()),(Icons.settings,t('settings'),const SettingsPage())];
+    final items=[(Icons.wb_sunny,t('adhkar'),const AdhkarPage()),(Icons.fingerprint,t('tasbih'),const TasbihPage()),(Icons.explore,t('qibla'),const QiblaPage()),(Icons.volunteer_activism,t('duas'),const DuasPage()),(Icons.format_quote,t('hadith'),const HadithPage()),(Icons.calendar_month,t('hijri'),const HijriPage()),(Icons.support_agent,t('contact'),const ContactPage()),(Icons.settings,t('settings'),const SettingsPage())];
     return ListView(padding:const EdgeInsets.all(15),children:items.map((e)=>Card(child:ListTile(leading:Icon(e.$1,color:green),title:Text(e.$2),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>e.$3))))).toList());
   }
 }
@@ -549,8 +759,42 @@ class QiblaPage extends StatelessWidget{const QiblaPage({super.key});
     }));
   }
 }
+
 class DuasPage extends StatelessWidget{const DuasPage({super.key});
-  @override Widget build(BuildContext context)=>SimpleScaffold(title:t('duas'),body:ListView.builder(itemCount:duas.length,itemBuilder:(c,i)=>Card(margin:const EdgeInsets.all(10),child:Padding(padding:const EdgeInsets.all(18),child:Text(duas[i],textAlign:TextAlign.center,style:const TextStyle(fontSize:20,height:1.9))))));}
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:t('duas'),body:ListView(children:duaCategories.keys.map((k)=>Card(child:ListTile(leading:const Icon(Icons.volunteer_activism,color:green),title:Text(k),subtitle:Text('${duaCategories[k]!.length} أدعية'),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DuaListPage(title:k,items:duaCategories[k]!)))))).toList()));}
+class DuaListPage extends StatelessWidget{final String title;final List<String> items;const DuaListPage({super.key,required this.title,required this.items});
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>Card(margin:const EdgeInsets.all(10),child:Padding(padding:const EdgeInsets.all(18),child:Text(items[i],textAlign:TextAlign.center,style:const TextStyle(fontSize:20,height:1.9))))));}
+class HadithPage extends StatelessWidget{const HadithPage({super.key});
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:t('hadith'),body:ListView(children:[
+    const Card(margin:EdgeInsets.all(12),child:Padding(padding:EdgeInsets.all(16),child:Text('قال رسول الله ﷺ',textAlign:TextAlign.center,style:TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:green)))),
+    ...hadithData.keys.map((k)=>Card(child:ListTile(leading:const Icon(Icons.format_quote,color:green),title:Text(k),subtitle:Text('${hadithData[k]!.length} أحاديث'),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>HadithListPage(title:k,items:hadithData[k]!)))))),
+  ]));}
+class HadithListPage extends StatelessWidget{final String title;final List<(String,String)> items;const HadithListPage({super.key,required this.title,required this.items});
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>Card(margin:const EdgeInsets.all(10),child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
+    Text('«${items[i].$1}»',textAlign:TextAlign.center,style:const TextStyle(fontSize:20,height:1.9)),
+    const SizedBox(height:10),
+    Text(items[i].$2,style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold)),
+  ])))));}
+class ContactPage extends StatelessWidget{const ContactPage({super.key});
+  Future<void> _open(BuildContext context,String url) async {
+    final ok=await launchUrl(Uri.parse(url),mode:LaunchMode.externalApplication);
+    if(!ok&&context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر فتح الرابط')));
+  }
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:t('contact'),body:ListView(padding:const EdgeInsets.all(16),children:[
+    FutureBuilder<String>(future:rootBundle.loadString('assets/icon.b64'),builder:(c,snap){
+      if(!snap.hasData)return const Icon(Icons.mosque,size:110,color:gold);
+      return ClipRRect(borderRadius:material.BorderRadius.circular(28),child:Image.memory(base64Decode(snap.data!.trim()),width:170,height:170,fit:BoxFit.cover));
+    }),
+    const SizedBox(height:14),
+    const Text('نور القرآن | Noor Al-Quran',textAlign:TextAlign.center,style:TextStyle(fontSize:24,fontWeight:FontWeight.bold,color:Colors.white)),
+    const SizedBox(height:6),
+    const Text('صدقة جارية عن روح المرحوم خميس عاشور الجنابي\nنسأل الله أن يجعل هذا العمل في ميزان حسناته',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70,height:1.8)),
+    const SizedBox(height:20),
+    Card(child:ListTile(leading:const Icon(Icons.alternate_email,color:green),title:const Text('حساب X'),subtitle:const Text('@J_T_QQ'),trailing:const Icon(Icons.open_in_new),onTap:()=>_open(context,'https://x.com/J_T_QQ'))),
+    Card(child:ListTile(leading:const Icon(Icons.facebook,color:green),title:const Text('صفحة فيسبوك «العراق كما هو»'),subtitle:const Text('تابعنا على فيسبوك'),trailing:const Icon(Icons.open_in_new),onTap:()=>_open(context,'https://m.facebook.com/profile.php?id=61597542149068'))),
+    const Card(child:ListTile(leading:Icon(Icons.volunteer_activism,color:green),title:Text('دعم التطبيق'),subtitle:Text('قريباً: رابط الدعم سيُضاف هنا. دعاؤكم ومشاركتكم للتطبيق صدقة جارية.'))),
+    const Card(child:Padding(padding:EdgeInsets.all(16),child:Text('شارك التطبيق مع من تحب، فالدال على الخير كفاعله.',textAlign:TextAlign.center,style:TextStyle(fontSize:17,height:1.8)))),
+  ]));}
 class HijriPage extends StatelessWidget{const HijriPage({super.key});
   @override Widget build(BuildContext context){
     final now=DateTime.now();
@@ -567,18 +811,21 @@ class _SettingsPageState extends State<SettingsPage>{
         onChanged:(v){if(v!=null)updateSettings((x)=>x.language=v);}),
       SwitchListTile(title:Text(t('dark')),value:s.dark,onChanged:(v)=>updateSettings((x)=>x.dark=v)),
       const SizedBox(height:8),Text(t('background'),style:const TextStyle(fontWeight:FontWeight.bold)),
-      Container(height:84,decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(18),gradient:LinearGradient(colors:bgColors)),alignment:Alignment.center,
-        child:Text(bgNames[s.background.clamp(0,bgNames.length-1)],style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold))),
+      ClipRRect(borderRadius:material.BorderRadius.circular(18),child:SizedBox(height:110,child:Stack(children:[
+        Positioned.fill(child:SceneBackground(index:s.background)),
+        Center(child:Text(bgNames[s.background.clamp(0,bgNames.length-1)],style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:8)]))),
+      ]))),
       const SizedBox(height:12),
       GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:backgrounds.length,
         gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:0.82),
         itemBuilder:(c,i)=>InkWell(onTap:()=>updateSettings((x)=>x.background=i),borderRadius:material.BorderRadius.circular(16),
-          child:Container(decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(16),gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:backgrounds[i]),border:s.background==i?Border.all(color:gold,width:4):Border.all(color:Colors.white38)),
-            child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-              Icon(s.background==i?Icons.check_circle:Icons.mosque,color:Colors.white,size:34),
-              const SizedBox(height:6),
-              Text(bgNames[i],textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:s.background==i?FontWeight.bold:FontWeight.normal)),
-            ])))),
+          child:ClipRRect(borderRadius:material.BorderRadius.circular(16),child:Container(decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(16),border:s.background==i?Border.all(color:gold,width:4):Border.all(color:Colors.white38)),
+            child:Stack(children:[
+              Positioned.fill(child:SceneBackground(index:i)),
+              Positioned(top:4,right:6,child:Text('$i',style:const TextStyle(color:Colors.white70,fontSize:11))),
+              if(s.background==i)const Positioned(top:4,left:6,child:Icon(Icons.check_circle,color:gold,size:22)),
+              Positioned(bottom:5,left:2,right:2,child:Text(bgNames[i],textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:s.background==i?FontWeight.bold:FontWeight.normal,shadows:const [Shadow(color:Colors.black,blurRadius:6)]))),
+            ]))))),
       const SizedBox(height:16),Text('${t('font')}: ${s.fontSize.round()}'),
       Slider(value:s.fontSize,min:18,max:44,divisions:13,label:'${s.fontSize.round()}',onChanged:(v)=>updateSettings((x)=>x.fontSize=v)),
       SwitchListTile(title:Text(t('notifications')),value:s.notifications,onChanged:(v)async{updateSettings((x)=>x.notifications=v);await schedulePrayerNotifications();}),

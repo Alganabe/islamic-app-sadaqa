@@ -1,5 +1,5 @@
 name: islamic_app_sadaqa
-description: "صلاتك - تطبيق إسلامي عربي، صدقة جارية عن روح خميس عاشور الجنابي"
+description: "نور القرآن | Noor Al-Quran - تطبيق إسلامي عربي، صدقة جارية عن روح خميس عاشور الجنابي"
 publish_to: 'none'
 version: 1.0.0+1
 environment:
@@ -17,8 +17,11 @@ dependencies:
   quran: ^1.2.3
   shared_preferences: ^2.3.3
   timezone: ^0.10.0
+  url_launcher: ^6.3.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon.b64
