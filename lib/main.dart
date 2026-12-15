@@ -17,6 +17,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle, Clipboard, ClipboardData;
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 
 part 'features.dart';
 const green = Color(0xFF075B43);
@@ -33,7 +34,7 @@ AppSettings get S => settingsNotifier.value;
 Future<void> loadSettings() async {
   final p=await SharedPreferences.getInstance(); final s=AppSettings();
   s.language=p.getString('language')??'ar'; s.dark=p.getBool('dark')??false;
-  s.background=(p.getInt('background')??0).clamp(0,backgrounds.length-1); s.fontSize=p.getDouble('fontSize')??26;
+  s.background=(p.getInt('background')??0).clamp(0,17); s.fontSize=p.getDouble('fontSize')??26;
   s.notifications=p.getBool('notifications')??true; s.method=p.getString('method')??s.method;
   s.madhab=p.getString('madhab')??'shafi'; s.lat=p.getDouble('lat')??s.lat; s.lng=p.getDouble('lng')??s.lng;
   s.city=p.getString('city')??s.city; s.reciter=p.getInt('reciter')??0; s.repeat=p.getInt('repeat')??0;
@@ -75,170 +76,10 @@ const _tr = <String,Map<String,String>>{
 String t(String k)=>_tr[k]?[S.language]??_tr[k]?['ar']??k;
 bool get isAr=>S.language=='ar';
 
-const backgrounds=[
- [Color(0xFF075B43),Color(0xFF10A37F)],
- [Color(0xFF0B3D2E),Color(0xFF14532D)],
- [Color(0xFF0E7490),Color(0xFF14B8A6)],
- [Color(0xFF1D4ED8),Color(0xFF0EA5E9)],
- [Color(0xFF7F1D1D),Color(0xFFDC2626)],
- [Color(0xFF92400E),Color(0xFFD97706)],
- [Color(0xFF4C1D95),Color(0xFF7C3AED)],
- [Color(0xFF9D174D),Color(0xFFEC4899)],
- [Color(0xFF451A03),Color(0xFF92400E)],
- [Color(0xFFE7E5E4),Color(0xFFA8A29E)],
- [Color(0xFF172554),Color(0xFF1E40AF)],
- [Color(0xFF064E3B),Color(0xFF059669)],
- [Color(0xFF9A3412),Color(0xFFF97316)],
- [Color(0xFF1F2937),Color(0xFF6B7280)],
- [Color(0xFF365314),Color(0xFF65A30D)],
- [Color(0xFF082F49),Color(0xFF0284C7)],
- [Color(0xFF7C2D12),Color(0xFFEA580C)],
- [Color(0xFF111827),Color(0xFFB45309)],
-];
-const bgNames=['مسجد وهلال','مكة ليلاً','قباب فيروزية','مآذن سماوية','سجادة حمراء','فوانيس ذهبية','ليلة بنفسجية','غروب وردي','مسجد ترابي','نور أبيض','سماء كحلية','قبة زمردية','غروب برتقالي','حجر رمادي','زيتون أخضر','بحر أزرق','قرميد أحمر','أسود وذهبي'];
-List<Color> get bgColors=>backgrounds[S.background.clamp(0,backgrounds.length-1)];
+List<Color> get bgColors=>const [green,Color(0xFF0E7A5F)];
 Color get bgPrimary=>bgColors[0];
 Color get bgSecondary=>bgColors[1];
 
-
-class SceneBackground extends StatelessWidget{
-  final int index; const SceneBackground({super.key,required this.index});
-  @override Widget build(BuildContext context)=>CustomPaint(painter:_ScenePainter(index),size:Size.infinite);
-}
-class _ScenePainter extends CustomPainter{
-  final int index; _ScenePainter(this.index);
-  @override void paint(Canvas canvas,Size size){
-    final colors=backgrounds[index.clamp(0,backgrounds.length-1)];
-    final rect=Offset.zero&size;
-    final rnd=math.Random(index*97+13);
-    // Rich photographic sky: deep top -> luminous horizon
-    final horizon=Color.lerp(colors[1],const Color(0xFFFDE68A),0.38)!;
-    canvas.drawRect(rect,Paint()..shader=LinearGradient(
-      begin:Alignment.topCenter,end:Alignment.bottomCenter,
-      stops:const [0,0.45,0.72,1],
-      colors:[Color.lerp(colors[0],Colors.black,0.35)!,colors[0],horizon,Color.lerp(colors[1],Colors.black,0.45)!]).createShader(rect));
-    // sun / moon glow
-    final orb=Offset(size.width*(0.24+0.13*(index%5)),size.height*(0.20+0.03*(index%3)));
-    for(var i=5;i>=1;i--){
-      canvas.drawCircle(orb,size.width*0.07*i,Paint()..color=gold.withValues(alpha:0.05));
-    }
-    canvas.drawCircle(orb,size.width*0.085,Paint()..shader=RadialGradient(
-      colors:[Colors.white,gold,Color.lerp(gold,Colors.orange,0.5)!]).createShader(Rect.fromCircle(center:orb,radius:size.width*0.085)));
-    // crescent cut on night themes
-    if(index%2==0){
-      canvas.drawCircle(orb+Offset(size.width*0.035,-size.width*0.018),size.width*0.075,
-        Paint()..color=Color.lerp(colors[0],Colors.black,0.18)!.withValues(alpha:0.92));
-    }
-    // stars
-    final star=Paint()..color=Colors.white.withValues(alpha:0.8);
-    for(var i=0;i<110;i++){canvas.drawCircle(Offset(rnd.nextDouble()*size.width,rnd.nextDouble()*size.height*0.5),rnd.nextDouble()*1.5+0.3,star);}
-    // soft clouds (layered translucent ellipses)
-    for(var c=0;c<9;c++){
-      final cx=rnd.nextDouble()*size.width; final cy=size.height*(0.06+rnd.nextDouble()*0.34);
-      final w=size.width*(0.28+rnd.nextDouble()*0.3);
-      for(var i=0;i<5;i++){
-        canvas.drawOval(Rect.fromCenter(center:Offset(cx+(i-2)*w*0.16,cy+((i%2)*6-3)),width:w*0.55,height:w*0.16),
-          Paint()..color=Colors.white.withValues(alpha:0.10));
-      }
-    }
-    // distant mountains, two ridges
-    void ridge(double baseY,double amp,Color col,int seed){
-      final r=math.Random(seed); final path=Path()..moveTo(0,baseY);
-      var x=0.0;
-      while(x<size.width){
-        final peakY=baseY-amp*(0.4+r.nextDouble()*0.9);
-        path.lineTo(x+size.width*0.09,peakY);
-        path.lineTo(x+size.width*0.18,baseY-amp*0.18*r.nextDouble());
-        x+=size.width*0.18;
-      }
-      path.lineTo(size.width,size.height);path.lineTo(0,size.height);path.close();
-      canvas.drawPath(path,Paint()..color=col);
-    }
-    ridge(size.height*0.72,size.height*0.16,Color.lerp(colors[0],Colors.black,0.25)!.withValues(alpha:0.55),index+3);
-    ridge(size.height*0.82,size.height*0.12,Color.lerp(colors[0],Colors.black,0.5)!.withValues(alpha:0.75),index+31);
-    // water / ground reflection band
-    final waterTop=size.height*0.84;
-    canvas.drawRect(Rect.fromLTRB(0,waterTop,size.width,size.height),
-      Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
-        colors:[horizon.withValues(alpha:0.55),Color.lerp(colors[0],Colors.black,0.65)!])
-        .createShader(Rect.fromLTRB(0,waterTop,size.width,size.height)));
-    for(var i=0;i<46;i++){
-      final y=waterTop+rnd.nextDouble()*(size.height-waterTop);
-      final x=orb.dx+(rnd.nextDouble()-0.5)*size.width*0.35;
-      canvas.drawLine(Offset(x,y),Offset(x+14+rnd.nextDouble()*36,y),
-        Paint()..color=gold.withValues(alpha:0.35)..strokeWidth=1.6);
-    }
-    // detailed mosque skyline silhouette with lit windows
-    final sil=Paint()..color=Color.lerp(colors[0],Colors.black,0.78)!.withValues(alpha:0.94);
-    final base=size.height*0.92; final u=size.width/100;
-    void dome(double cx,double w,double h){
-      canvas.drawRect(Rect.fromLTRB(cx-w/2,base-h,cx+w/2,base),sil);
-      final path=Path()..moveTo(cx-w/2,base-h)
-        ..quadraticBezierTo(cx-w*0.18,base-h-w*0.72,cx,base-h-w*0.78)
-        ..quadraticBezierTo(cx+w*0.18,base-h-w*0.72,cx+w/2,base-h)..close();
-      canvas.drawPath(path,sil);
-      canvas.drawRect(Rect.fromLTRB(cx-1.4,base-h-w*0.98,cx+1.4,base-h-w*0.72),sil);
-      canvas.drawCircle(Offset(cx,base-h-w*1.02),3.6,Paint()..color=gold);
-      // arched lit windows
-      for(var i=-2;i<=2;i++){
-        canvas.drawRRect(RRect.fromRectAndRadius(
-          Rect.fromLTWH(cx+i*w*0.17-3,base-h*0.62,6,h*0.34),const Radius.circular(3)),
-          Paint()..color=gold.withValues(alpha:0.9));
-      }
-    }
-    void minaret(double cx,double h){
-      canvas.drawRect(Rect.fromLTRB(cx-2.2*u,base-h,cx+2.2*u,base),sil);
-      canvas.drawRect(Rect.fromLTRB(cx-4.2*u,base-h*0.74,cx+4.2*u,base-h*0.74+6),sil);
-      canvas.drawRect(Rect.fromLTRB(cx-3.6*u,base-h*0.48,cx+3.6*u,base-h*0.48+5),sil);
-      final path=Path()..moveTo(cx-4.6*u,base-h)
-        ..quadraticBezierTo(cx,base-h-11*u,cx+4.6*u,base-h)..close();
-      canvas.drawPath(path,sil);
-      canvas.drawCircle(Offset(cx,base-h-10.4*u),3,Paint()..color=gold);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(cx-2.4,base-h*0.62,4.8,12),const Radius.circular(2.4)),
-        Paint()..color=gold.withValues(alpha:0.9));
-    }
-    final v=index%4;
-    dome(size.width*0.5,size.width*0.48,size.height*(0.20+0.02*v));
-    dome(size.width*0.15,size.width*0.30,size.height*0.12);
-    dome(size.width*0.86,size.width*0.28,size.height*0.14);
-    minaret(size.width*0.06,size.height*0.44);
-    minaret(size.width*0.95,size.height*0.48);
-    if(v==1||v==3){minaret(size.width*0.30,size.height*0.34);minaret(size.width*0.71,size.height*0.34);}
-    canvas.drawRect(Rect.fromLTRB(0,base-3,size.width,size.height),sil);
-    // palm silhouettes
-    void palm(double cx,double h){
-      final trunk=Paint()..color=sil.color..strokeWidth=4..style=PaintingStyle.stroke;
-      canvas.drawLine(Offset(cx,base),Offset(cx+8,base-h),trunk);
-      for(var i=0;i<7;i++){
-        final a=math.pi*(0.08+i*0.14);
-        final end=Offset(cx+8+math.cos(a)*34,base-h-math.sin(a)*20+12);
-        final frond=Path()..moveTo(cx+8,base-h)
-          ..quadraticBezierTo(cx+8+math.cos(a)*20,base-h-18,end.dx,end.dy);
-        canvas.drawPath(frond,Paint()..color=sil.color..strokeWidth=3..style=PaintingStyle.stroke);
-      }
-    }
-    palm(size.width*0.22,size.height*0.17);
-    palm(size.width*0.79,size.height*0.15);
-    // hanging lanterns
-    if(index%3==0){
-      for(final fx in [0.14,0.86]){
-        final x=size.width*fx; final top=size.height*0.05;
-        canvas.drawLine(Offset(x,0),Offset(x,top+18),Paint()..color=gold.withValues(alpha:0.85)..strokeWidth=1.4);
-        canvas.drawCircle(Offset(x,top+35),17,Paint()..color=gold.withValues(alpha:0.20));
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x-11,top+18,22,34),const Radius.circular(9)),Paint()..color=gold.withValues(alpha:0.30));
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x-11,top+18,22,34),const Radius.circular(9)),Paint()..color=gold..style=PaintingStyle.stroke..strokeWidth=1.6);
-        canvas.drawCircle(Offset(x,top+35),5,Paint()..color=Colors.amber);
-      }
-    }
-    // vignette + readability dark overlay (stronger top/bottom)
-    canvas.drawRect(rect,Paint()..shader=LinearGradient(
-      begin:Alignment.topCenter,end:Alignment.bottomCenter,
-      stops:const [0,0.35,0.7,1],
-      colors:[Colors.black.withValues(alpha:0.34),Colors.black.withValues(alpha:0.10),
-              Colors.black.withValues(alpha:0.16),Colors.black.withValues(alpha:0.42)]).createShader(rect));
-  }
-  @override bool shouldRepaint(_ScenePainter old)=>old.index!=index;
-}
 
 class ReciterInfo{final String name;final quran.Reciter reciter;const ReciterInfo(this.name,this.reciter);}
 const reciters=[
@@ -322,13 +163,13 @@ class NoorApp extends StatelessWidget{
         debugShowCheckedModeBanner:false,title:t('appName'),
         locale:Locale(s.language),
         theme:base.copyWith(
-          colorScheme:ColorScheme.fromSeed(seedColor:bgPrimary,brightness:s.dark?Brightness.dark:Brightness.light,primary:bgPrimary,secondary:bgSecondary),
-          scaffoldBackgroundColor:Colors.transparent,
-          appBarTheme:AppBarTheme(backgroundColor:bgPrimary,foregroundColor:Colors.white),
-          navigationBarTheme:NavigationBarThemeData(backgroundColor:s.dark?Color.lerp(bgPrimary,Colors.black,0.55):Color.lerp(bgSecondary,Colors.white,0.78),indicatorColor:bgSecondary.withValues(alpha:0.35)),
-          cardTheme:CardThemeData(color:s.dark?Color.lerp(bgPrimary,Colors.black,0.45):Colors.white.withValues(alpha:0.94)),
-          floatingActionButtonTheme:FloatingActionButtonThemeData(backgroundColor:bgPrimary,foregroundColor:Colors.white)),
-        builder:(context,child)=>Directionality(textDirection:isAr?ui.TextDirection.rtl:ui.TextDirection.ltr,child:Stack(children:[Positioned.fill(child:SceneBackground(index:s.background)),child!])),
+          colorScheme:ColorScheme.fromSeed(seedColor:green,brightness:s.dark?Brightness.dark:Brightness.light,primary:green,secondary:gold,surface:s.dark?const Color(0xFF1C1C1C):Colors.white,onSurface:s.dark?Colors.white:const Color(0xFF111827)),
+          scaffoldBackgroundColor:s.dark?const Color(0xFF121212):const Color(0xFFF8FAF9),
+          appBarTheme:AppBarTheme(backgroundColor:s.dark?const Color(0xFF0B3D2E):green,foregroundColor:Colors.white),
+          navigationBarTheme:NavigationBarThemeData(backgroundColor:s.dark?const Color(0xFF1C1C1C):Colors.white,indicatorColor:gold.withValues(alpha:0.45)),
+          cardTheme:CardThemeData(color:s.dark?const Color(0xFF1E1E1E):Colors.white),
+          floatingActionButtonTheme:const FloatingActionButtonThemeData(backgroundColor:green,foregroundColor:Colors.white),inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:s.dark?const Color(0xFF1E1E1E):Colors.white,labelStyle:TextStyle(color:s.dark?Colors.white70:const Color(0xFF374151)),hintStyle:TextStyle(color:s.dark?Colors.white54:Colors.black54))),
+        builder:(context,child)=>Directionality(textDirection:isAr?ui.TextDirection.rtl:ui.TextDirection.ltr,child:child!),
         home:const MainPage());
     });
 }
@@ -342,7 +183,7 @@ class _MainPageState extends State<MainPage>{
       appBar:AppBar(centerTitle:true,title:Text(t('appName'),style:const TextStyle(fontWeight:FontWeight.bold)),
         actions:[IconButton(icon:const Icon(Icons.settings),tooltip:t('settings'),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsPage())))]),
       drawer:Drawer(child:ListView(children:[
-        DrawerHeader(decoration:BoxDecoration(gradient:LinearGradient(colors:bgColors)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.nightlight_round,color:gold,size:48),Text(t('appName'),style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.bold))])),
+        DrawerHeader(decoration:BoxDecoration(gradient:LinearGradient(colors:bgColors)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.nightlight_round,color:gold,size:48),Text(t('appName'),style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.bold))]))),
         ListTile(leading:const Icon(Icons.home),title:Text(t('home')),onTap:(){setState(()=>tab=0);Navigator.pop(context);}),
         ListTile(leading:const Icon(Icons.menu_book),title:Text(t('quran')),onTap:(){setState(()=>tab=4);Navigator.pop(context);}),
         ListTile(leading:const Icon(Icons.headphones),title:Text(t('audio')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const AudioPage()));}),
@@ -401,17 +242,17 @@ class _LiveClockHeaderState extends State<LiveClockHeader>{
   @override Widget build(BuildContext context){
     final next=nextPrayer(now);
     return Column(children:[
-      Row(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.location_on,color:gold),Text(S.city,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold))]),
+      Row(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.location_on,color:gold),Text(S.city,style:TextStyle(color:S.dark?Colors.white:green,fontSize:20,fontWeight:FontWeight.bold))]),
       const SizedBox(height:6),
-      Text(hijriDate(now),style:const TextStyle(color:Colors.white,fontSize:17)),
-      Text(gregorianAr(now),style:const TextStyle(color:Colors.white70,fontSize:15)),
+      Text(hijriDate(now),style:TextStyle(color:S.dark?Colors.white:const Color(0xFF111827),fontSize:17)),
+      Text(gregorianAr(now),style:TextStyle(color:S.dark?Colors.white70:const Color(0xFF4B5563),fontSize:15)),
       const SizedBox(height:8),
-      Text(DateFormat('HH:mm:ss').format(now),style:const TextStyle(color:Colors.white,fontSize:64,fontWeight:FontWeight.bold,letterSpacing:2)),
-      const Text('﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾',textAlign:TextAlign.center,style:TextStyle(color:gold,fontSize:17,height:1.7)),
+      Text(DateFormat('HH:mm:ss').format(now),style:TextStyle(color:S.dark?Colors.white:green,fontSize:64,fontWeight:FontWeight.bold,letterSpacing:2)),
+      Text('﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾',textAlign:TextAlign.center,style:TextStyle(color:S.dark?gold:const Color(0xFF92400E),fontSize:17,height:1.7)),
       const SizedBox(height:10),
-      Container(padding:const EdgeInsets.symmetric(horizontal:18,vertical:10),decoration:BoxDecoration(color:Colors.black26,borderRadius:material.BorderRadius.circular(16)),
+      Container(padding:const EdgeInsets.symmetric(horizontal:18,vertical:10),decoration:BoxDecoration(color:S.dark?const Color(0xFF1E3A32):const Color(0xFFE6F4EA),borderRadius:material.BorderRadius.circular(16),border:Border.all(color:gold)),
         child:Text('الصلاة القادمة: ${next.$1}  ${DateFormat.Hm().format(next.$2)}\nالمتبقي: ${countdownText(next.$2.difference(now))}',
-          textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.bold,height:1.6))),
+          textAlign:TextAlign.center,style:TextStyle(color:S.dark?Colors.white:green,fontSize:19,fontWeight:FontWeight.bold,height:1.6))),
     ]);
   }
 }
@@ -419,14 +260,14 @@ class PrayerTable extends StatelessWidget{const PrayerTable({super.key});
   @override Widget build(BuildContext context){
     final now=DateTime.now(); final next=nextPrayer(now);
     return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
-      Text('${t('prayer')} - ${S.city}',style:TextStyle(color:bgPrimary,fontSize:21,fontWeight:FontWeight.bold)),
+      Text('${t('prayer')} - ${S.city}',style:TextStyle(color:S.dark?gold:green,fontSize:21,fontWeight:FontWeight.bold)),
       const Divider(),
       const Row(children:[Expanded(child:Text('الصلاة',style:TextStyle(fontWeight:FontWeight.bold))),Text('الأذان',style:TextStyle(fontWeight:FontWeight.bold)),SizedBox(width:44),Text('الإقامة',style:TextStyle(fontWeight:FontWeight.bold))]),
       ...prayerList(now).map((e){
         final isNext=e.$1==next.$1&&e.$2==next.$2;
         final iq=e.$2.add(Duration(minutes:iqamaOffset(e.$1)));
         return Container(margin:const EdgeInsets.symmetric(vertical:3),padding:const EdgeInsets.symmetric(horizontal:10,vertical:9),
-          decoration:BoxDecoration(color:isNext?bgSecondary.withValues(alpha:0.25):null,borderRadius:material.BorderRadius.circular(12),border:isNext?Border.all(color:gold,width:2):null),
+          decoration:BoxDecoration(color:isNext?(S.dark?const Color(0xFF1E3A32):const Color(0xFFE6F4EA)):null,borderRadius:material.BorderRadius.circular(12),border:isNext?Border.all(color:gold,width:2):null),
           child:Row(children:[Expanded(child:Text(e.$1,style:TextStyle(fontSize:18,fontWeight:isNext?FontWeight.bold:FontWeight.normal))),
             Text(DateFormat.Hm().format(e.$2),style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(width:44),
             Text(e.$1=='الشروق'?'—':DateFormat.Hm().format(iq),style:const TextStyle(fontSize:17))]));
@@ -490,7 +331,7 @@ class _QuranPageState extends State<QuranPage> with SingleTickerProviderStateMix
     final found=await compute(_searchQuran,q);
     if(mounted)setState((){results=found;searching=false;});
   }
-  @override Widget build(BuildContext context)=>Column(children:[
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:t('quran'),body:Column(children:[
     Padding(padding:const EdgeInsets.fromLTRB(12,12,12,0),child:Row(children:[
       Expanded(child:Card(child:ListTile(leading:const Icon(Icons.menu_book,color:green),title:const Text('فتح المصحف'),subtitle:const Text('قراءة بالتجويد والعلامات'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReaderPage(surah:1)))))),
       Expanded(child:Card(child:ListTile(leading:const Icon(Icons.headphones,color:green),title:const Text('استماع وتنزيل'),subtitle:Text(reciters[S.reciter].name),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AudioPage()))))),
@@ -508,7 +349,7 @@ class _QuranPageState extends State<QuranPage> with SingleTickerProviderStateMix
       ListView.builder(itemCount:30,itemBuilder:(c,i){final s=juzStarts[i];return Card(child:ListTile(leading:CircleAvatar(backgroundColor:green,foregroundColor:Colors.white,child:Text('${i+1}')),title:Text('الجزء ${i+1}'),subtitle:Text('${quran.getSurahNameArabic(s.$1)} ${s.$2}'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ReaderPage(surah:s.$1,initialVerse:s.$2)))));}),
       const BookmarksList(),
     ])),
-  ]);
+  ]));
 }
 List<(int,int,String)> _searchQuran(String q){
   final out=<(int,int,String)>[];
@@ -538,12 +379,12 @@ String verseTextClean(int surah,int verse){
   }
   return text;
 }
-List<TextSpan> tajweedSpans(String text,double fontSize){
+List<TextSpan> tajweedSpans(String text,double fontSize,{void Function()? onTap}){
   final spans=<TextSpan>[];
   for(final w in text.split(' ')){
     final n=normalize(w.replaceAll('ٱ','ا'));
     final isAllah=n=='الله'||n=='لله'||n=='بالله';
-    spans.add(TextSpan(text:'$w ',style:TextStyle(fontSize:fontSize,height:2.1,color:isAllah?const Color(0xFFB91C1C):const Color(0xFF1F2937),fontWeight:isAllah?FontWeight.bold:FontWeight.normal)));
+    spans.add(TextSpan(text:'$w ',recognizer:onTap==null?null:(TapGestureRecognizer()..onTap=onTap),style:TextStyle(fontSize:fontSize,height:2.1,color:isAllah?const Color(0xFFB91C1C):(S.dark?Colors.white:const Color(0xFF1F2937)),fontWeight:isAllah?FontWeight.bold:FontWeight.normal)));
   }
   return spans;
 }
@@ -566,10 +407,10 @@ class _ReaderPageState extends State<ReaderPage>{
     final start=page*perPage+1; final end=math.min(total,start+perPage-1);
     final spans=<TextSpan>[];
     for(var v=start;v<=end;v++){
-      spans.addAll(tajweedSpans(verseTextClean(surah,v),s.fontSize));
-      spans.add(TextSpan(text:'${quran.getVerseEndSymbol(v,arabicNumeral:true)}  ',style:TextStyle(fontSize:s.fontSize*0.85,color:const Color(0xFF92400E),fontWeight:FontWeight.bold)));
+      final vv=v;spans.addAll(tajweedSpans(verseTextClean(surah,v),s.fontSize,onTap:()=>showAyahOptions(context,surah,vv,()=>_toggleBookmark(vv),bookmarks.contains('$surah:$vv'))));
+      spans.add(TextSpan(text:'${quran.getVerseEndSymbol(v,arabicNumeral:true)}  ',recognizer:TapGestureRecognizer()..onTap=()=>showAyahOptions(context,surah,vv,()=>_toggleBookmark(vv),bookmarks.contains('$surah:$vv')),style:TextStyle(fontSize:s.fontSize*0.85,color:const Color(0xFF92400E),fontWeight:FontWeight.bold)));
     }
-    return Scaffold(appBar:AppBar(title:Text('سورة ${quran.getSurahNameArabic(surah)}'),actions:[
+    return Scaffold(appBar:AppBar(title:Text('سورة ${quran.getSurahNameArabic(surah)}'),leading:backButton(context),actions:[
       IconButton(icon:const Icon(Icons.text_decrease),onPressed:()=>updateSettings((x)=>x.fontSize=(x.fontSize-2).clamp(18,44))),
       IconButton(icon:const Icon(Icons.text_increase),onPressed:()=>updateSettings((x)=>x.fontSize=(x.fontSize+2).clamp(18,44))),
       IconButton(icon:Icon(bookmarks.contains('$surah:$start')?Icons.bookmark:Icons.bookmark_border),onPressed:()=>_toggleBookmark(start)),
@@ -580,7 +421,7 @@ class _ReaderPageState extends State<ReaderPage>{
         await player.setUrl(quran.getAudioURLByVerse(surah,start,reciter:reciters[S.reciter].reciter));await player.play();}),
     ]),body:Column(children:[
       Expanded(child:SingleChildScrollView(padding:const EdgeInsets.all(12),child:Container(
-        decoration:BoxDecoration(color:const Color(0xFFFFFBEB),borderRadius:material.BorderRadius.circular(18),
+        decoration:BoxDecoration(color:S.dark?const Color(0xFF1E1E1E):const Color(0xFFFFFBEB),borderRadius:material.BorderRadius.circular(18),
           border:Border.all(color:const Color(0xFFB45309),width:3),
           boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:0.35),blurRadius:14,offset:const Offset(0,6))]),
         child:Container(margin:const EdgeInsets.all(7),padding:const EdgeInsets.symmetric(horizontal:18,vertical:16),
@@ -594,10 +435,10 @@ class _ReaderPageState extends State<ReaderPage>{
               const SizedBox(height:14),
               Text(quran.basmala,textAlign:TextAlign.center,style:TextStyle(fontSize:s.fontSize+2,height:1.8,color:const Color(0xFF075B43),fontWeight:FontWeight.bold)),
             ],
-            const SizedBox(height:12),
+            const SizedBox(height:8),const Text('انقر أي آية لسماعها وعرض تفسيرها وسبب نزولها',textAlign:TextAlign.center,style:TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold)),const SizedBox(height:12),
             if(ayahCards)Column(children:[
-              for(var v=start;v<=end;v++)Card(color:Colors.white70,child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
-                RichText(textAlign:TextAlign.center,textDirection:ui.TextDirection.rtl,text:TextSpan(children:[...tajweedSpans(verseTextClean(surah,v),s.fontSize),TextSpan(text:quran.getVerseEndSymbol(v,arabicNumeral:true),style:TextStyle(fontSize:s.fontSize*0.85,color:const Color(0xFF92400E),fontWeight:FontWeight.bold))])),
+              for(var v=start;v<=end;v++)Card(color:S.dark?const Color(0xFF262626):Colors.white,child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+                GestureDetector(onTap:()=>showAyahOptions(context,surah,v,()=>_toggleBookmark(v),bookmarks.contains('$surah:$v')),child:RichText(textAlign:TextAlign.center,textDirection:ui.TextDirection.rtl,text:TextSpan(children:[...tajweedSpans(verseTextClean(surah,v),s.fontSize),TextSpan(text:quran.getVerseEndSymbol(v,arabicNumeral:true),style:TextStyle(fontSize:s.fontSize*0.85,color:const Color(0xFF92400E),fontWeight:FontWeight.bold))])),
                 Row(mainAxisAlignment:MainAxisAlignment.center,children:[
                   IconButton(icon:Icon(bookmarks.contains('$surah:$v')?Icons.bookmark:Icons.bookmark_border),onPressed:()=>_toggleBookmark(v)),
                   IconButton(icon:const Icon(Icons.share),onPressed:()async{await Clipboard.setData(ClipboardData(text:'${verseTextClean(surah,v)} [${quran.getSurahNameArabic(surah)} $v]'));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ الآية')));}),
@@ -624,28 +465,109 @@ class _ReaderPageState extends State<ReaderPage>{
   });
 }
 
+
+int globalVerseNumber(int surah,int verse){var n=verse;for(var i=1;i<surah;i++)n+=quran.getVerseCount(i);return n;}
+Future<void> playAyahAudio(BuildContext context,int surah,int verse) async {
+  final reciter=reciters[S.reciter].reciter;
+  final urls=[quran.getAudioURLByVerse(surah,verse,reciter:reciter),
+    'https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalVerseNumber(surah,verse)}.mp3'];
+  Object? err;
+  for(final url in urls){try{
+    await player.stop();
+    await player.setAudioSource(AudioSource.uri(Uri.parse(url),headers:const {'User-Agent':'NoorAlQuran/1.0'})).timeout(const Duration(seconds:20));
+    await player.play();return;
+  }catch(e){err=e;}}
+  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر تشغيل الآية، تحقق من الإنترنت ($err)')));
+}
+const tafsirShort=<String,String>{
+ '1:1':'يبتدئ العبد بذكر اسم الله مستعيناً به، فهو الرحمن واسع الرحمة، الرحيم بعباده المؤمنين.',
+ '1:2':'الثناء الكامل لله وحده، رب العالمين كلهم وخالقهم ومدبر أمرهم.',
+ '1:5':'إياك وحدك نعبد، وإياك وحدك نستعين على عبادتك وعلى أمورنا كلها.',
+ '1:6':'اهدنا وثبتنا على الطريق المستقيم الموصل إلى رضاك وجنتك.',
+ '2:152':'اذكروا الله بالطاعة والشكر يذكركم بفضله، واشكروا نعمه ولا تكفروها.',
+ '2:186':'الله قريب من عباده، يجيب دعاء من دعاه إذا أطاعه وآمن به.',
+ '2:255':'آية الكرسي: الله لا معبود بحق إلا هو، الحي الكامل الحياة، القائم بتدبير خلقه، لا ينام ولا يغفل.',
+ '2:286':'لا يكلف الله نفساً إلا ما تطيق، ولها ثواب عملها وعليها وزر ما اكتسبت.',
+ '13:28':'بذكر الله تطمئن القلوب وتسكن، ففيه حياة القلب وراحته.',
+ '14:7':'من شكر نعم الله زاده الله منها، ومن كفرها فعذابه شديد.',
+ '40:60':'ادعوني أستجب لكم، ومن استكبر عن عبادتي فسيذل ويدخل النار.',
+ '65:3':'من توكل على الله كفاه ما أهمه، والله بالغ أمره قد جعل لكل شيء قدراً.',
+ '94:5':'مع الضيق والشدة يسر وفرج، فلا يدوم عسر.',
+ '94:6':'تأكيد أن مع العسر يسراً، فاصبر واحتسب.',
+ '112:1':'قل: الله واحد لا شريك له في ذاته وصفاته وأفعاله.',
+ '112:2':'الله السيد الكامل الذي تقصده الخلائق في حوائجها، وهو غني عنهم.',
+ '113:1':'استعذ برب الفلق من شر ما خلق من إنس وجن وحيوان وغيرها.',
+ '114:1':'استعذ برب الناس وملكهم وإلههم من وسوسة الشيطان.',
+};
+const nuzulShort=<String,String>{
+ '2:144':'نزلت في تحويل القبلة من بيت المقدس إلى الكعبة، وكان النبي ﷺ يحب ذلك ويقلب وجهه في السماء.',
+ '2:187':'نزلت لبيان إباحة الأكل والشرب والجماع ليلة الصيام حتى الفجر، بعد أن كان بعض الصحابة يتحرجون.',
+ '2:222':'سأل الصحابة عن الحيض، فنزلت الآية ببيان أنه أذى واعتزال النساء في المحيض.',
+ '5:3':'نزلت يوم عرفة في حجة الوداع، وفيها إكمال الدين وإتمام النعمة.',
+ '33:37':'نزلت في زواج النبي ﷺ من زينب بنت جحش بعد طلاق زيد لها، لإبطال عادة التبني.',
+ '58:1':'نزلت في خولة بنت ثعلبة حين ظاهر منها زوجها، فاشتكت إلى الله فسمع الله قولها.',
+ '66:1':'نزلت في تحريم النبي ﷺ على نفسه بعض ما أحل الله له ابتغاء مرضاة أزواجه.',
+ '80:1':'نزلت عتاباً في شأن عبد الله بن أم مكتوم الأعمى حين جاء يطلب العلم والنبي ﷺ مشغول بدعوة صناديد قريش.',
+ '93:1':'نزلت تسلية للنبي ﷺ بعد فترة انقطع فيها الوحي، فقال المشركون ودّع محمداً ربه.',
+ '96:1':'أول ما نزل من القرآن في غار حراء: اقرأ باسم ربك الذي خلق.',
+ '108:1':'نزلت بشارة للنبي ﷺ بالكوثر، نهر في الجنة، رداً على من عيّره بقطع النسل.',
+ '111:1':'نزلت في أبي لهب حين قال للنبي ﷺ تباً لك، لما دعا قريشاً إلى التوحيد.',
+};
+void showAyahOptions(BuildContext context,int surah,int verse,VoidCallback onBookmark,bool bookmarked){
+  final place=quran.getPlaceOfRevelation(surah)=='Makkah'?'مكية':'مدنية';
+  playAyahAudio(context,surah,verse);
+  showModalBottomSheet<void>(context:context,showDragHandle:true,builder:(c)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    Text('سورة ${quran.getSurahNameArabic(surah)} - الآية $verse',textAlign:TextAlign.center,style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold,color:green)),
+    const SizedBox(height:10),
+    Text('﴿${verseTextClean(surah,verse)}﴾',textAlign:TextAlign.center,style:TextStyle(fontSize:S.fontSize,height:2)),
+    const SizedBox(height:12),
+    Wrap(alignment:WrapAlignment.center,spacing:8,children:[
+      FilledButton.icon(onPressed:()=>playAyahAudio(c,surah,verse),icon:const Icon(Icons.play_arrow),label:const Text('استماع')),
+      OutlinedButton.icon(onPressed:()=>player.pause(),icon:const Icon(Icons.pause),label:const Text('إيقاف')),
+      OutlinedButton.icon(onPressed:onBookmark,icon:Icon(bookmarked?Icons.bookmark:Icons.bookmark_border),label:const Text('علامة')),
+      OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:'﴿${verseTextClean(surah,verse)}﴾ [${quran.getSurahNameArabic(surah)} $verse]'));if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('تم نسخ الآية للمشاركة')));},icon:const Icon(Icons.share),label:const Text('مشاركة')),
+    ]),
+    const Divider(height:28),
+    const Text('تفسير الآية',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:green)),
+    Text(tafsirShort['$surah:$verse']??'لا يتوفر تفسير مختصر موثّق داخل التطبيق لهذه الآية بعد. راجع تفسير السعدي أو ابن كثير لهذه الآية، وسيُضاف المختصر تدريجياً دون اختلاق.',style:const TextStyle(fontSize:17,height:1.9)),
+    const Text('المصدر: مختصر بمعنى تفسير السعدي للآيات المدرجة.',style:TextStyle(color:Colors.grey)),
+    const SizedBox(height:14),
+    const Text('متى / سبب نزولها',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:green)),
+    Text('سورة $place.',style:const TextStyle(fontSize:17,height:1.9)),
+    Text(nuzulShort['$surah:$verse']??'لا يثبت في المختصر المتاح داخل التطبيق سبب نزول خاص مشهور لهذه الآية، فلا ننسب لها سبباً بلا مصدر.',style:const TextStyle(fontSize:17,height:1.9)),
+    const Text('المصدر: أسباب النزول للواحدي والسيوطي للآيات المدرجة.',style:TextStyle(color:Colors.grey)),
+  ]))));
+}
+
 class AudioPage extends StatefulWidget{const AudioPage({super.key});@override State<AudioPage> createState()=>_AudioPageState();}
 class _AudioPageState extends State<AudioPage>{
   int surah=1; int verse=1; bool ayahMode=false; bool busy=false; String? message;
   Future<void> play({bool cache=false}) async {
-    setState((){busy=true;message=null;});
-    try{
-      final url=ayahMode?quran.getAudioURLByVerse(surah,verse,reciter:reciters[S.reciter].reciter):quran.getAudioURLBySurah(surah,reciter:reciters[S.reciter].reciter);
+    setState((){busy=true;message='جارٍ تحميل التلاوة...';});
+    final reciter=reciters[S.reciter].reciter;
+    final urls=<String>[
+      ayahMode?quran.getAudioURLByVerse(surah,verse,reciter:reciter):quran.getAudioURLBySurah(surah,reciter:reciter),
+      ayahMode?'https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalVerseNumber(surah,verse)}.mp3':'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/$surah.mp3',
+    ];
+    Object? err;
+    for(final url in urls){try{
+      await player.stop();
       await player.setLoopMode((S.repeat==1&&!ayahMode)||(S.repeat==2&&ayahMode)?LoopMode.one:LoopMode.off);
-      if(cache&&!kIsWeb){await player.setAudioSource(AudioSource.uri(Uri.parse(url)));}
-      else{await player.setUrl(url);}
+      await player.setAudioSource(AudioSource.uri(Uri.parse(url),headers:const {'User-Agent':'NoorAlQuran/1.0'})).timeout(const Duration(seconds:25));
       await player.play();
-      if(cache&&mounted)setState(()=>message='بدأ التحميل والحفظ للاستماع دون إنترنت');
-    }catch(e){if(mounted)setState(()=>message='تعذر تشغيل التلاوة، تحقق من الإنترنت');}
+      if(mounted)setState(()=>message=cache?'بدأ التشغيل والحفظ المؤقت للاستماع':'يُشغّل الآن: ${reciters[S.reciter].name} - سورة ${quran.getSurahNameArabic(surah)}');
+      err=null;break;
+    }catch(e){err=e;}}
+    if(err!=null&&mounted)setState(()=>message='تعذر تشغيل التلاوة، تحقق من الإنترنت ثم حاول مرة أخرى');
     if(mounted)setState(()=>busy=false);
   }
-  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
-    Text(t('audio'),style:const TextStyle(fontSize:24,color:green,fontWeight:FontWeight.bold)),const SizedBox(height:14),
-    DropdownButtonFormField<int>(value:S.reciter,decoration:InputDecoration(labelText:t('reciter'),border:const OutlineInputBorder()),
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:t('audio'),body:ListView(padding:const EdgeInsets.all(18),children:[
+    Text('اختر القارئ والسورة ثم اضغط زر التشغيل الكبير',textAlign:TextAlign.center,style:TextStyle(fontSize:17,fontWeight:FontWeight.bold,color:S.dark?gold:green)),const SizedBox(height:14),
+    DropdownButtonFormField<int>(value:S.reciter,style:TextStyle(color:S.dark?Colors.white:Colors.black,fontSize:17),dropdownColor:S.dark?const Color(0xFF262626):Colors.white,decoration:InputDecoration(labelText:t('reciter'),border:const OutlineInputBorder()),
       items:List.generate(reciters.length,(i)=>DropdownMenuItem(value:i,child:Text(reciters[i].name))),
       onChanged:(v){if(v!=null)updateSettings((s)=>s.reciter=v);setState((){});}),
     const SizedBox(height:12),
-    DropdownButtonFormField<int>(value:surah,decoration:const InputDecoration(labelText:'السورة',border:OutlineInputBorder()),
+    DropdownButtonFormField<int>(value:surah,style:TextStyle(color:S.dark?Colors.white:Colors.black,fontSize:17),dropdownColor:S.dark?const Color(0xFF262626):Colors.white,decoration:const InputDecoration(labelText:'السورة',border:OutlineInputBorder()),
       items:List.generate(114,(i)=>DropdownMenuItem(value:i+1,child:Text('${i+1} - ${quran.getSurahNameArabic(i+1)}'))),
       onChanged:(v){if(v!=null)setState((){surah=v;verse=1;});}),
     SwitchListTile(title:const Text('تلاوة آية آية'),value:ayahMode,onChanged:(v)=>setState(()=>ayahMode=v)),
@@ -666,7 +588,7 @@ class _AudioPageState extends State<AudioPage>{
     const SizedBox(height:16),
     Card(color:green,child:ListTile(leading:const Icon(Icons.headphones,color:Colors.white),title:Text(reciters[S.reciter].name,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text('سورة ${quran.getSurahNameArabic(surah)}',style:const TextStyle(color:Colors.white70)),
       trailing:IconButton(icon:const Icon(Icons.skip_previous,color:Colors.white),tooltip:'السورة التالية',onPressed:surah<114?(){setState((){surah++;verse=1;});play();}:null))),
-  ]);
+  ]));
 }
 
 const cities=[('بغداد',33.3152,44.3661),('مكة المكرمة',21.4225,39.8262),('المدينة المنورة',24.4672,39.6111),('برلين',52.5200,13.4050),('دوسلدورف',51.2277,6.7735),('القاهرة',30.0444,31.2357),('الرياض',24.7136,46.6753)];
@@ -684,7 +606,7 @@ Future<String?> detectLocation() async {
 class PrayerPage extends StatefulWidget{const PrayerPage({super.key});@override State<PrayerPage> createState()=>_PrayerPageState();}
 class _PrayerPageState extends State<PrayerPage>{
   String? error; bool busy=false;
-  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:t('prayer'),body:ListView(padding:const EdgeInsets.all(18),children:[
     const LiveClockHeader(),const SizedBox(height:16),const PrayerTable(),const SizedBox(height:12),
     ElevatedButton.icon(onPressed:busy?null:()async{setState(()=>busy=true);error=await detectLocation();if(mounted)setState(()=>busy=false);},icon:const Icon(Icons.my_location),label:Text(t('autoLocation'))),
     if(error!=null)Padding(padding:const EdgeInsets.all(8),child:Text(error!,style:const TextStyle(color:Colors.red))),
@@ -693,7 +615,7 @@ class _PrayerPageState extends State<PrayerPage>{
       items:cities.map((c)=>DropdownMenuItem(value:c.$1,child:Text(c.$1))).toList(),
       onChanged:(v)async{final c=cities.firstWhere((e)=>e.$1==v);updateSettings((s){s.city=c.$1;s.lat=c.$2;s.lng=c.$3;});await schedulePrayerNotifications();setState((){});}),
     SwitchListTile(title:Text(t('notifications')),value:S.notifications,onChanged:(v)async{updateSettings((s)=>s.notifications=v);await schedulePrayerNotifications();setState((){});}),
-  ]);
+  ]));
 }
 
 const adhkarData=<String,List<(String,int)>>{
@@ -809,8 +731,10 @@ const hadithData=<String,List<(String,String)>>{
 class MorePage extends StatelessWidget{const MorePage({super.key});
   @override Widget build(BuildContext context)=>const ToolsGridPage();
 }
+Widget backButton(BuildContext context)=>IconButton(icon:const Icon(Icons.arrow_forward),tooltip:'رجوع',onPressed:()=>Navigator.maybePop(context));
 class SimpleScaffold extends StatelessWidget{final String title;final Widget body;const SimpleScaffold({super.key,required this.title,required this.body});
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(title)),body:body);}
+  @override Widget build(BuildContext context){final canPop=Navigator.of(context).canPop();
+    return Scaffold(appBar:canPop?AppBar(title:Text(title),leading:backButton(context)):null,body:body);}}
 class AdhkarPage extends StatelessWidget{const AdhkarPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('adhkar'),body:ListView(children:adhkarData.keys.map((k)=>Card(child:ListTile(title:Text(k),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DhikrListPage(title:k,items:adhkarData[k]!)))))).toList()));}
 class DhikrListPage extends StatefulWidget{final String title;final List<(String,int)> items;const DhikrListPage({super.key,required this.title,required this.items});@override State<DhikrListPage> createState()=>_DhikrListPageState();}
@@ -904,22 +828,9 @@ class _SettingsPageState extends State<SettingsPage>{
         items:const [DropdownMenuItem(value:'ar',child:Text('العربية')),DropdownMenuItem(value:'en',child:Text('English')),DropdownMenuItem(value:'de',child:Text('Deutsch'))],
         onChanged:(v){if(v!=null)updateSettings((x)=>x.language=v);}),
       SwitchListTile(title:Text(t('dark')),value:s.dark,onChanged:(v)=>updateSettings((x)=>x.dark=v)),
-      const SizedBox(height:8),Text(t('background'),style:const TextStyle(fontWeight:FontWeight.bold)),
-      ClipRRect(borderRadius:material.BorderRadius.circular(18),child:SizedBox(height:110,child:Stack(children:[
-        Positioned.fill(child:SceneBackground(index:s.background)),
-        Center(child:Text(bgNames[s.background.clamp(0,bgNames.length-1)],style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:8)]))),
-      ]))),
-      const SizedBox(height:12),
-      GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:backgrounds.length,
-        gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:0.82),
-        itemBuilder:(c,i)=>InkWell(onTap:()=>updateSettings((x)=>x.background=i),borderRadius:material.BorderRadius.circular(16),
-          child:ClipRRect(borderRadius:material.BorderRadius.circular(16),child:Container(decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(16),border:s.background==i?Border.all(color:gold,width:4):Border.all(color:Colors.white38)),
-            child:Stack(children:[
-              Positioned.fill(child:SceneBackground(index:i)),
-              Positioned(top:4,right:6,child:Text('$i',style:const TextStyle(color:Colors.white70,fontSize:11))),
-              if(s.background==i)const Positioned(top:4,left:6,child:Icon(Icons.check_circle,color:gold,size:22)),
-              Positioned(bottom:5,left:2,right:2,child:Text(bgNames[i],textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:s.background==i?FontWeight.bold:FontWeight.normal,shadows:const [Shadow(color:Colors.black,blurRadius:6)]))),
-            ]))))),
+      const SizedBox(height:8),const Text('المظهر',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
+      SegmentedButton<bool>(segments:const [ButtonSegment(value:false,icon:Icon(Icons.light_mode),label:Text('نهاري أبيض')),ButtonSegment(value:true,icon:Icon(Icons.dark_mode),label:Text('ليلي داكن'))],
+        selected:{s.dark},onSelectionChanged:(v)=>updateSettings((x)=>x.dark=v.first)),
       const SizedBox(height:16),Text('${t('font')}: ${s.fontSize.round()}'),
       Slider(value:s.fontSize,min:18,max:44,divisions:13,label:'${s.fontSize.round()}',onChanged:(v)=>updateSettings((x)=>x.fontSize=v)),
       SwitchListTile(title:Text(t('notifications')),value:s.notifications,onChanged:(v)async{updateSettings((x)=>x.notifications=v);await schedulePrayerNotifications();}),

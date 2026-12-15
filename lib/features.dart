@@ -79,7 +79,7 @@ List<(IconData,String,Widget)> toolItems(BuildContext c)=>[
  (Icons.mosque,'المساجد القريبة',const MosquesPage()),
  (Icons.fingerprint,'المسبحة',const TasbihPage()),
  (Icons.wb_sunny,'الأذكار',const AdhkarExtraPage()),
- (Icons.wallpaper,'خلفيات إسلامية',const WallpapersPage()),
+ (Icons.contrast,'المظهر نهاري/ليلي',const WallpapersPage()),
  (Icons.card_giftcard,'كروت التهنئة',const CardsPage()),
  (Icons.volunteer_activism,'الأدعية',const DuasPage()),
  (Icons.local_library,'المكتبة الإسلامية',const LibraryPage()),
@@ -225,8 +225,8 @@ class CardsPage extends StatelessWidget{const CardsPage({super.key});
       final e=cardTexts[i];
       return Container(margin:const EdgeInsets.only(bottom:14),height:180,
         decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(22),
-          gradient:LinearGradient(colors:backgrounds[i%backgrounds.length])),
-        child:Stack(children:[Positioned.fill(child:SceneBackground(index:i%backgrounds.length)),
+          color:S.dark?const Color(0xFF14532D):green),
+        child:Stack(children:[
           Center(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
             Text(e.$1,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
             Text(e.$2,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold,height:1.8)),
@@ -250,15 +250,13 @@ class _DuaCommunityPageState extends State<DuaCommunityPage>{List<String> duas=[
           IconButton(icon:const Icon(Icons.share),onPressed:()=>copyText(context,duas[i]))]))))),
   ]));}
 class WallpapersPage extends StatelessWidget{const WallpapersPage({super.key});
-  @override Widget build(BuildContext context)=>SimpleScaffold(title:'خلفيات إسلامية',
-    body:GridView.builder(padding:const EdgeInsets.all(14),itemCount:backgrounds.length,
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:0.62),
-      itemBuilder:(c,i)=>InkWell(onTap:(){updateSettings((s)=>s.background=i);
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم تطبيق خلفية ${bgNames[i]}، التقط صورة شاشة لحفظها خلفية لهاتفك')));},
-        child:ClipRRect(borderRadius:material.BorderRadius.circular(20),child:Stack(children:[
-          Positioned.fill(child:SceneBackground(index:i)),
-          Positioned(bottom:10,left:4,right:4,child:Text(bgNames[i],textAlign:TextAlign.center,
-            style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:8)])))])))));}
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:'المظهر',
+    body:ListView(padding:const EdgeInsets.all(18),children:[
+      const Text('اختر مظهر التطبيق فقط: نهاري أبيض أو ليلي داكن، لتبقى الكتابة واضحة.',textAlign:TextAlign.center,style:TextStyle(fontSize:18,height:1.8)),
+      const SizedBox(height:18),
+      Card(child:ListTile(leading:const Icon(Icons.light_mode,color:gold,size:36),title:const Text('نهاري أبيض'),trailing:!S.dark?const Icon(Icons.check_circle,color:green):null,onTap:()=>updateSettings((s)=>s.dark=false))),
+      Card(child:ListTile(leading:const Icon(Icons.dark_mode,color:green,size:36),title:const Text('ليلي داكن'),trailing:S.dark?const Icon(Icons.check_circle,color:green):null,onTap:()=>updateSettings((s)=>s.dark=true))),
+    ]));}
 class MosquesPage extends StatelessWidget{const MosquesPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'المساجد القريبة',body:ListView(padding:const EdgeInsets.all(16),children:[
     const Icon(Icons.mosque,size:90,color:green),
