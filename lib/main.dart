@@ -70,7 +70,7 @@ const _tr = <String,Map<String,String>>{
  'autoLocation':{'ar':'تحديد الموقع تلقائياً','en':'Detect location','de':'Standort erkennen'},
  'appName':{'ar':'نور القرآن','en':'Noor Al-Quran','de':'Noor Al-Quran'},
  'hadith':{'ar':'الأحاديث النبوية','en':'Prophetic Hadith','de':'Hadith'},
- 'contact':{'ar':'التواصل والدعم','en':'Contact & Support','de':'Kontakt & Support'},,
+ 'contact':{'ar':'التواصل والدعم','en':'Contact & Support','de':'Kontakt & Support'},
 };
 String t(String k)=>_tr[k]?[S.language]??_tr[k]?['ar']??k;
 bool get isAr=>S.language=='ar';
