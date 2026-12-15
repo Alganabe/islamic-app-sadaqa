@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart' as material show BorderRadius;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -150,7 +152,7 @@ class NoorApp extends StatelessWidget{
         locale:Locale(s.language),
         theme:base.copyWith(colorScheme:ColorScheme.fromSeed(seedColor:green,brightness:s.dark?Brightness.dark:Brightness.light,primary:green),
           scaffoldBackgroundColor:s.dark?const Color(0xFF0B1512):const Color(0xFFF8F7F1)),
-        builder:(context,child)=>Directionality(textDirection:isAr?TextDirection.rtl:TextDirection.ltr,child:child!),
+        builder:(context,child)=>Directionality(textDirection:isAr?ui.TextDirection.rtl:ui.TextDirection.ltr,child:child!),
         home:const MainPage());
     });
 }
@@ -204,7 +206,7 @@ class _HomePageState extends State<HomePage>{
     final now=DateTime.now(); final prayers=prayerList(now);
     final next=prayers.where((e)=>e.$2.isAfter(now)).firstOrNull;
     return ListView(padding:const EdgeInsets.all(18),children:[
-      Container(padding:const EdgeInsets.all(28),decoration:BoxDecoration(gradient:LinearGradient(colors:backgrounds[S.background]),borderRadius:BorderRadius.circular(22)),
+      Container(padding:const EdgeInsets.all(28),decoration:BoxDecoration(gradient:LinearGradient(colors:backgrounds[S.background]),borderRadius:material.BorderRadius.circular(22)),
         child:Column(children:[const Icon(Icons.nightlight_round,color:gold,size:55),const SizedBox(height:12),
           Text(t('appName'),style:const TextStyle(color:Colors.white,fontSize:30,fontWeight:FontWeight.bold)),
           Text(hijriDate(now),style:const TextStyle(color:Colors.white,fontSize:17)),
@@ -467,7 +469,7 @@ class _SettingsPageState extends State<SettingsPage>{
       SwitchListTile(title:Text(t('dark')),value:s.dark,onChanged:(v)=>updateSettings((x)=>x.dark=v)),
       const SizedBox(height:8),Text(t('background'),style:const TextStyle(fontWeight:FontWeight.bold)),
       Wrap(spacing:10,runSpacing:10,children:List.generate(backgrounds.length,(i)=>GestureDetector(onTap:()=>updateSettings((x)=>x.background=i),
-        child:Column(children:[Container(width:64,height:64,decoration:BoxDecoration(borderRadius:BorderRadius.circular(14),gradient:LinearGradient(colors:backgrounds[i]),border:s.background==i?Border.all(color:gold,width:4):null)),Text(bgNames[i],style:const TextStyle(fontSize:11))])))),
+        child:Column(children:[Container(width:64,height:64,decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(14),gradient:LinearGradient(colors:backgrounds[i]),border:s.background==i?Border.all(color:gold,width:4):null)),Text(bgNames[i],style:const TextStyle(fontSize:11))])))),
       const SizedBox(height:16),Text('${t('font')}: ${s.fontSize.round()}'),
       Slider(value:s.fontSize,min:18,max:44,divisions:13,label:'${s.fontSize.round()}',onChanged:(v)=>updateSettings((x)=>x.fontSize=v)),
       SwitchListTile(title:Text(t('notifications')),value:s.notifications,onChanged:(v)async{updateSettings((x)=>x.notifications=v);await schedulePrayerNotifications();}),
