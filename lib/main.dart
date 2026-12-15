@@ -30,7 +30,7 @@ AppSettings get S => settingsNotifier.value;
 Future<void> loadSettings() async {
   final p=await SharedPreferences.getInstance(); final s=AppSettings();
   s.language=p.getString('language')??'ar'; s.dark=p.getBool('dark')??false;
-  s.background=p.getInt('background')??0; s.fontSize=p.getDouble('fontSize')??26;
+  s.background=(p.getInt('background')??0).clamp(0,backgrounds.length-1); s.fontSize=p.getDouble('fontSize')??26;
   s.notifications=p.getBool('notifications')??true; s.method=p.getString('method')??s.method;
   s.madhab=p.getString('madhab')??'shafi'; s.lat=p.getDouble('lat')??s.lat; s.lng=p.getDouble('lng')??s.lng;
   s.city=p.getString('city')??s.city; s.reciter=p.getInt('reciter')??0; s.repeat=p.getInt('repeat')??0;
@@ -71,11 +71,14 @@ String t(String k)=>_tr[k]?[S.language]??_tr[k]?['ar']??k;
 bool get isAr=>S.language=='ar';
 
 const backgrounds=[
- [Color(0xFF075B43),Color(0xFF108466)],[Color(0xFF0B3D2E),Color(0xFF14532D)],
- [Color(0xFF134E4A),Color(0xFF0F766E)],[Color(0xFF1E3A5F),Color(0xFF075B43)],
- [Color(0xFF3B2F0B),Color(0xFF8A6D1F)],[Color(0xFF111827),Color(0xFF075B43)],
+ [Color(0xFF075B43),Color(0xFF10A37F)],[Color(0xFF0B3D2E),Color(0xFF1B7A43)],
+ [Color(0xFF0E7490),Color(0xFF14B8A6)],[Color(0xFF1D4ED8),Color(0xFF0EA5E9)],
+ [Color(0xFF92400E),Color(0xFFD97706)],[Color(0xFF4C1D95),Color(0xFF7C3AED)],
 ];
-const bgNames=['أخضر إسلامي','أخضر داكن','فيروزي','كحلي وأخضر','ذهبي','ليلي'];
+const bgNames=['أخضر إسلامي','أخضر داكن','فيروزي','أزرق','ذهبي','بنفسجي ليلي'];
+List<Color> get bgColors=>backgrounds[S.background.clamp(0,backgrounds.length-1)];
+Color get bgPrimary=>bgColors[0];
+Color get bgSecondary=>bgColors[1];
 
 class ReciterInfo{final String name;final quran.Reciter reciter;const ReciterInfo(this.name,this.reciter);}
 const reciters=[
@@ -150,8 +153,13 @@ class NoorApp extends StatelessWidget{
       return MaterialApp(
         debugShowCheckedModeBanner:false,title:t('appName'),
         locale:Locale(s.language),
-        theme:base.copyWith(colorScheme:ColorScheme.fromSeed(seedColor:green,brightness:s.dark?Brightness.dark:Brightness.light,primary:green),
-          scaffoldBackgroundColor:s.dark?const Color(0xFF0B1512):const Color(0xFFF8F7F1)),
+        theme:base.copyWith(
+          colorScheme:ColorScheme.fromSeed(seedColor:bgPrimary,brightness:s.dark?Brightness.dark:Brightness.light,primary:bgPrimary,secondary:bgSecondary),
+          scaffoldBackgroundColor:s.dark?Color.lerp(bgPrimary,Colors.black,0.72):Color.lerp(bgSecondary,Colors.white,0.88),
+          appBarTheme:AppBarTheme(backgroundColor:bgPrimary,foregroundColor:Colors.white),
+          navigationBarTheme:NavigationBarThemeData(backgroundColor:s.dark?Color.lerp(bgPrimary,Colors.black,0.55):Color.lerp(bgSecondary,Colors.white,0.78),indicatorColor:bgSecondary.withValues(alpha:0.35)),
+          cardTheme:CardThemeData(color:s.dark?Color.lerp(bgPrimary,Colors.black,0.62):Colors.white),
+          floatingActionButtonTheme:FloatingActionButtonThemeData(backgroundColor:bgPrimary,foregroundColor:Colors.white)),
         builder:(context,child)=>Directionality(textDirection:isAr?ui.TextDirection.rtl:ui.TextDirection.ltr,child:child!),
         home:const MainPage());
     });
@@ -163,10 +171,10 @@ class _MainPageState extends State<MainPage>{
   @override Widget build(BuildContext context){
     final pages=[const HomePage(),const QuranPage(),const AudioPage(),const PrayerPage(),const MorePage()];
     return Scaffold(
-      appBar:AppBar(backgroundColor:green,foregroundColor:Colors.white,centerTitle:true,title:Text(t('appName'),style:const TextStyle(fontWeight:FontWeight.bold)),
+      appBar:AppBar(centerTitle:true,title:Text(t('appName'),style:const TextStyle(fontWeight:FontWeight.bold)),
         actions:[IconButton(icon:const Icon(Icons.settings),tooltip:t('settings'),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsPage())))]),
       drawer:Drawer(child:ListView(children:[
-        DrawerHeader(decoration:BoxDecoration(gradient:LinearGradient(colors:backgrounds[S.background])),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.nightlight_round,color:gold,size:48),Text(t('appName'),style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.bold))])),
+        DrawerHeader(decoration:BoxDecoration(gradient:LinearGradient(colors:bgColors)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.nightlight_round,color:gold,size:48),Text(t('appName'),style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.bold))])),
         ListTile(leading:const Icon(Icons.home),title:Text(t('home')),onTap:(){setState(()=>tab=0);Navigator.pop(context);}),
         ListTile(leading:const Icon(Icons.menu_book),title:Text(t('quran')),onTap:(){setState(()=>tab=1);Navigator.pop(context);}),
         ListTile(leading:const Icon(Icons.headphones),title:Text(t('audio')),onTap:(){setState(()=>tab=2);Navigator.pop(context);}),
@@ -206,7 +214,7 @@ class _HomePageState extends State<HomePage>{
     final now=DateTime.now(); final prayers=prayerList(now);
     final next=prayers.where((e)=>e.$2.isAfter(now)).firstOrNull;
     return ListView(padding:const EdgeInsets.all(18),children:[
-      Container(padding:const EdgeInsets.all(28),decoration:BoxDecoration(gradient:LinearGradient(colors:backgrounds[S.background]),borderRadius:material.BorderRadius.circular(22)),
+      Container(padding:const EdgeInsets.all(28),decoration:BoxDecoration(gradient:LinearGradient(colors:bgColors),borderRadius:material.BorderRadius.circular(22)),
         child:Column(children:[const Icon(Icons.nightlight_round,color:gold,size:55),const SizedBox(height:12),
           Text(t('appName'),style:const TextStyle(color:Colors.white,fontSize:30,fontWeight:FontWeight.bold)),
           Text(hijriDate(now),style:const TextStyle(color:Colors.white,fontSize:17)),
@@ -289,7 +297,7 @@ class _ReaderPageState extends State<ReaderPage>{
     final p=await SharedPreferences.getInstance();await p.setStringList('bookmarks',bookmarks.toList());setState((){});
   }
   @override Widget build(BuildContext context)=>ValueListenableBuilder<AppSettings>(valueListenable:settingsNotifier,builder:(context,s,_)=>
-    Scaffold(appBar:AppBar(backgroundColor:green,foregroundColor:Colors.white,title:Text(quran.getSurahNameArabic(surah)),actions:[
+    Scaffold(appBar:AppBar(title:Text(quran.getSurahNameArabic(surah)),actions:[
       IconButton(icon:const Icon(Icons.text_decrease),onPressed:()=>updateSettings((x)=>x.fontSize=(x.fontSize-2).clamp(18,44))),
       IconButton(icon:const Icon(Icons.text_increase),onPressed:()=>updateSettings((x)=>x.fontSize=(x.fontSize+2).clamp(18,44))),
     ]),body:Column(children:[
@@ -407,7 +415,7 @@ class MorePage extends StatelessWidget{const MorePage({super.key});
   }
 }
 class SimpleScaffold extends StatelessWidget{final String title;final Widget body;const SimpleScaffold({super.key,required this.title,required this.body});
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(backgroundColor:green,foregroundColor:Colors.white,title:Text(title)),body:body);}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(title)),body:body);}
 class AdhkarPage extends StatelessWidget{const AdhkarPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('adhkar'),body:ListView(children:adhkarData.keys.map((k)=>Card(child:ListTile(title:Text(k),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DhikrListPage(title:k,items:adhkarData[k]!)))))).toList()));}
 class DhikrListPage extends StatefulWidget{final String title;final List<(String,int)> items;const DhikrListPage({super.key,required this.title,required this.items});@override State<DhikrListPage> createState()=>_DhikrListPageState();}
@@ -430,7 +438,7 @@ class _TasbihPageState extends State<TasbihPage>{
     const SizedBox(height:20),SegmentedButton<int>(segments:const [ButtonSegment(value:33,label:Text('33')),ButtonSegment(value:100,label:Text('100')),ButtonSegment(value:1000,label:Text('1000'))],selected:{target},onSelectionChanged:(v)=>setState(()=>target=v.first)),
     const Spacer(),Text(dhikr,style:const TextStyle(fontSize:30,color:green,fontWeight:FontWeight.bold)),
     GestureDetector(onTap:()async{setState((){count++;total++;if(count>=target)count=0;});final p=await SharedPreferences.getInstance();await p.setInt('tasbihTotal',total);},
-      child:Container(width:220,height:220,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:backgrounds[S.background])),alignment:Alignment.center,child:Text('$count',style:const TextStyle(color:Colors.white,fontSize:64,fontWeight:FontWeight.bold)))),
+      child:Container(width:220,height:220,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:bgColors)),alignment:Alignment.center,child:Text('$count',style:const TextStyle(color:Colors.white,fontSize:64,fontWeight:FontWeight.bold)))),
     const SizedBox(height:16),Text('المجموع: $total'),const Spacer(),
     OutlinedButton(onPressed:()=>setState(()=>count=0),child:const Text('تصفير العداد')),
   ])));
@@ -468,8 +476,11 @@ class _SettingsPageState extends State<SettingsPage>{
         onChanged:(v){if(v!=null)updateSettings((x)=>x.language=v);}),
       SwitchListTile(title:Text(t('dark')),value:s.dark,onChanged:(v)=>updateSettings((x)=>x.dark=v)),
       const SizedBox(height:8),Text(t('background'),style:const TextStyle(fontWeight:FontWeight.bold)),
-      Wrap(spacing:10,runSpacing:10,children:List.generate(backgrounds.length,(i)=>GestureDetector(onTap:()=>updateSettings((x)=>x.background=i),
-        child:Column(children:[Container(width:64,height:64,decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(14),gradient:LinearGradient(colors:backgrounds[i]),border:s.background==i?Border.all(color:gold,width:4):null)),Text(bgNames[i],style:const TextStyle(fontSize:11))])))),
+      Container(height:84,decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(18),gradient:LinearGradient(colors:bgColors)),alignment:Alignment.center,
+        child:Text(bgNames[s.background.clamp(0,bgNames.length-1)],style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold))),
+      const SizedBox(height:12),
+      Wrap(spacing:10,runSpacing:10,children:List.generate(backgrounds.length,(i)=>InkWell(onTap:()=>updateSettings((x)=>x.background=i),borderRadius:material.BorderRadius.circular(14),
+        child:Column(children:[Container(width:64,height:64,decoration:BoxDecoration(borderRadius:material.BorderRadius.circular(14),gradient:LinearGradient(colors:backgrounds[i]),border:s.background==i?Border.all(color:gold,width:4):Border.all(color:Colors.black12)),child:s.background==i?const Icon(Icons.check_circle,color:Colors.white,size:30):null),Text(bgNames[i],style:TextStyle(fontSize:11,fontWeight:s.background==i?FontWeight.bold:FontWeight.normal))])))),
       const SizedBox(height:16),Text('${t('font')}: ${s.fontSize.round()}'),
       Slider(value:s.fontSize,min:18,max:44,divisions:13,label:'${s.fontSize.round()}',onChanged:(v)=>updateSettings((x)=>x.fontSize=v)),
       SwitchListTile(title:Text(t('notifications')),value:s.notifications,onChanged:(v)async{updateSettings((x)=>x.notifications=v);await schedulePrayerNotifications();}),
