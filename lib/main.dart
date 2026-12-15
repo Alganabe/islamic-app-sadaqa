@@ -151,7 +151,7 @@ class _ScenePainter extends CustomPainter{
         path.lineTo(x+size.width*0.18,baseY-amp*0.18*r.nextDouble());
         x+=size.width*0.18;
       }
-      path.lineTo(size.width,size.height)..lineTo(0,size.height)..close();
+      path.lineTo(size.width,size.height);path.lineTo(0,size.height);path.close();
       canvas.drawPath(path,Paint()..color=col);
     }
     ridge(size.height*0.72,size.height*0.16,Color.lerp(colors[0],Colors.black,0.25)!.withValues(alpha:0.55),index+3);
