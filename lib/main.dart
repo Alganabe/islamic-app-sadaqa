@@ -290,8 +290,6 @@ class _HomePageState extends State<HomePage>{
   String? last;
   @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>last=p.getString('last'));});}
   @override Widget build(BuildContext context){
-    final now=DateTime.now(); final prayers=prayerList(now);
-    final next=prayers.where((e)=>e.$2.isAfter(now)).firstOrNull;
     return ListView(padding:const EdgeInsets.all(18),children:[
       const LiveClockHeader(),
       const SizedBox(height:16),
