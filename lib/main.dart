@@ -322,7 +322,7 @@ class _AudioPageState extends State<AudioPage>{
     try{
       final url=ayahMode?quran.getAudioURLByVerse(surah,verse,reciter:reciters[S.reciter].reciter):quran.getAudioURLBySurah(surah,reciter:reciters[S.reciter].reciter);
       await player.setLoopMode((S.repeat==1&&!ayahMode)||(S.repeat==2&&ayahMode)?LoopMode.one:LoopMode.off);
-      if(cache&&!kIsWeb){await player.setAudioSource(LockCachingAudioSource(Uri.parse(url)));}
+      if(cache&&!kIsWeb){await player.setAudioSource(AudioSource.uri(Uri.parse(url)));}
       else{await player.setUrl(url);}
       await player.play();
       if(cache&&mounted)setState(()=>message='بدأ التحميل والحفظ للاستماع دون إنترنت');
