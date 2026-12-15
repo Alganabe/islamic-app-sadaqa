@@ -110,58 +110,132 @@ class _ScenePainter extends CustomPainter{
   @override void paint(Canvas canvas,Size size){
     final colors=backgrounds[index.clamp(0,backgrounds.length-1)];
     final rect=Offset.zero&size;
-    canvas.drawRect(rect,Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:colors).createShader(rect));
-    final rnd=math.Random(index*37+11);
-    final star=Paint()..color=Colors.white.withValues(alpha:0.75);
-    for(var i=0;i<70;i++){canvas.drawCircle(Offset(rnd.nextDouble()*size.width,rnd.nextDouble()*size.height*0.55),rnd.nextDouble()*1.6+0.4,star);}
-    // crescent moon
-    final moonC=Offset(size.width*(0.68+0.05*(index%3)),size.height*0.16);
-    canvas.drawCircle(moonC,size.width*0.11,Paint()..color=gold.withValues(alpha:0.95));
-    canvas.drawCircle(moonC+Offset(size.width*0.045,-size.width*0.02),size.width*0.10,Paint()..color=colors[0].withValues(alpha:0.92));
-    // faint geometric pattern
-    final pat=Paint()..color=Colors.white.withValues(alpha:0.05)..style=PaintingStyle.stroke..strokeWidth=1.2;
-    final step=size.width/6;
-    for(var x=0.0;x<size.width+step;x+=step){for(var y=0.0;y<size.height;y+=step){
-      final path=Path()..moveTo(x,y+step/2)..lineTo(x+step/2,y)..lineTo(x+step,y+step/2)..lineTo(x+step/2,y+step)..close();
-      canvas.drawPath(path,pat);}}
-    // mosque skyline silhouette
-    final sil=Paint()..color=Colors.black.withValues(alpha:0.42);
-    final base=size.height*0.98; final u=size.width/100;
+    final rnd=math.Random(index*97+13);
+    // Rich photographic sky: deep top -> luminous horizon
+    final horizon=Color.lerp(colors[1],const Color(0xFFFDE68A),0.38)!;
+    canvas.drawRect(rect,Paint()..shader=LinearGradient(
+      begin:Alignment.topCenter,end:Alignment.bottomCenter,
+      stops:const [0,0.45,0.72,1],
+      colors:[Color.lerp(colors[0],Colors.black,0.35)!,colors[0],horizon,Color.lerp(colors[1],Colors.black,0.45)!]).createShader(rect));
+    // sun / moon glow
+    final orb=Offset(size.width*(0.24+0.13*(index%5)),size.height*(0.20+0.03*(index%3)));
+    for(var i=5;i>=1;i--){
+      canvas.drawCircle(orb,size.width*0.07*i,Paint()..color=gold.withValues(alpha:0.05));
+    }
+    canvas.drawCircle(orb,size.width*0.085,Paint()..shader=RadialGradient(
+      colors:[Colors.white,gold,Color.lerp(gold,Colors.orange,0.5)!]).createShader(Rect.fromCircle(center:orb,radius:size.width*0.085)));
+    // crescent cut on night themes
+    if(index%2==0){
+      canvas.drawCircle(orb+Offset(size.width*0.035,-size.width*0.018),size.width*0.075,
+        Paint()..color=Color.lerp(colors[0],Colors.black,0.18)!.withValues(alpha:0.92));
+    }
+    // stars
+    final star=Paint()..color=Colors.white.withValues(alpha:0.8);
+    for(var i=0;i<110;i++){canvas.drawCircle(Offset(rnd.nextDouble()*size.width,rnd.nextDouble()*size.height*0.5),rnd.nextDouble()*1.5+0.3,star);}
+    // soft clouds (layered translucent ellipses)
+    for(var c=0;c<9;c++){
+      final cx=rnd.nextDouble()*size.width; final cy=size.height*(0.06+rnd.nextDouble()*0.34);
+      final w=size.width*(0.28+rnd.nextDouble()*0.3);
+      for(var i=0;i<5;i++){
+        canvas.drawOval(Rect.fromCenter(center:Offset(cx+(i-2)*w*0.16,cy+((i%2)*6-3)),width:w*0.55,height:w*0.16),
+          Paint()..color=Colors.white.withValues(alpha:0.10));
+      }
+    }
+    // distant mountains, two ridges
+    void ridge(double baseY,double amp,Color col,int seed){
+      final r=math.Random(seed); final path=Path()..moveTo(0,baseY);
+      var x=0.0;
+      while(x<size.width){
+        final peakY=baseY-amp*(0.4+r.nextDouble()*0.9);
+        path.lineTo(x+size.width*0.09,peakY);
+        path.lineTo(x+size.width*0.18,baseY-amp*0.18*r.nextDouble());
+        x+=size.width*0.18;
+      }
+      path.lineTo(size.width,size.height)..lineTo(0,size.height)..close();
+      canvas.drawPath(path,Paint()..color=col);
+    }
+    ridge(size.height*0.72,size.height*0.16,Color.lerp(colors[0],Colors.black,0.25)!.withValues(alpha:0.55),index+3);
+    ridge(size.height*0.82,size.height*0.12,Color.lerp(colors[0],Colors.black,0.5)!.withValues(alpha:0.75),index+31);
+    // water / ground reflection band
+    final waterTop=size.height*0.84;
+    canvas.drawRect(Rect.fromLTRB(0,waterTop,size.width,size.height),
+      Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+        colors:[horizon.withValues(alpha:0.55),Color.lerp(colors[0],Colors.black,0.65)!])
+        .createShader(Rect.fromLTRB(0,waterTop,size.width,size.height)));
+    for(var i=0;i<46;i++){
+      final y=waterTop+rnd.nextDouble()*(size.height-waterTop);
+      final x=orb.dx+(rnd.nextDouble()-0.5)*size.width*0.35;
+      canvas.drawLine(Offset(x,y),Offset(x+14+rnd.nextDouble()*36,y),
+        Paint()..color=gold.withValues(alpha:0.35)..strokeWidth=1.6);
+    }
+    // detailed mosque skyline silhouette with lit windows
+    final sil=Paint()..color=Color.lerp(colors[0],Colors.black,0.78)!.withValues(alpha:0.94);
+    final base=size.height*0.92; final u=size.width/100;
     void dome(double cx,double w,double h){
       canvas.drawRect(Rect.fromLTRB(cx-w/2,base-h,cx+w/2,base),sil);
-      final path=Path()..moveTo(cx-w/2,base-h)..quadraticBezierTo(cx,base-h-w*0.95,cx+w/2,base-h)..close();
+      final path=Path()..moveTo(cx-w/2,base-h)
+        ..quadraticBezierTo(cx-w*0.18,base-h-w*0.72,cx,base-h-w*0.78)
+        ..quadraticBezierTo(cx+w*0.18,base-h-w*0.72,cx+w/2,base-h)..close();
       canvas.drawPath(path,sil);
-      canvas.drawRect(Rect.fromLTRB(cx-1.2,base-h-w*0.62,cx+1.2,base-h-w*0.34),sil);
-      canvas.drawCircle(Offset(cx,base-h-w*0.66),3.2,sil);
+      canvas.drawRect(Rect.fromLTRB(cx-1.4,base-h-w*0.98,cx+1.4,base-h-w*0.72),sil);
+      canvas.drawCircle(Offset(cx,base-h-w*1.02),3.6,Paint()..color=gold);
+      // arched lit windows
+      for(var i=-2;i<=2;i++){
+        canvas.drawRRect(RRect.fromRectAndRadius(
+          Rect.fromLTWH(cx+i*w*0.17-3,base-h*0.62,6,h*0.34),const Radius.circular(3)),
+          Paint()..color=gold.withValues(alpha:0.9));
+      }
     }
     void minaret(double cx,double h){
-      canvas.drawRect(Rect.fromLTRB(cx-2.4*u,base-h,cx+2.4*u,base),sil);
-      canvas.drawRect(Rect.fromLTRB(cx-4*u,base-h*0.72,cx+4*u,base-h*0.72+5),sil);
-      final path=Path()..moveTo(cx-4.5*u,base-h)..lineTo(cx,base-h-9*u)..lineTo(cx+4.5*u,base-h)..close();
+      canvas.drawRect(Rect.fromLTRB(cx-2.2*u,base-h,cx+2.2*u,base),sil);
+      canvas.drawRect(Rect.fromLTRB(cx-4.2*u,base-h*0.74,cx+4.2*u,base-h*0.74+6),sil);
+      canvas.drawRect(Rect.fromLTRB(cx-3.6*u,base-h*0.48,cx+3.6*u,base-h*0.48+5),sil);
+      final path=Path()..moveTo(cx-4.6*u,base-h)
+        ..quadraticBezierTo(cx,base-h-11*u,cx+4.6*u,base-h)..close();
       canvas.drawPath(path,sil);
+      canvas.drawCircle(Offset(cx,base-h-10.4*u),3,Paint()..color=gold);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(cx-2.4,base-h*0.62,4.8,12),const Radius.circular(2.4)),
+        Paint()..color=gold.withValues(alpha:0.9));
     }
     final v=index%4;
-    dome(size.width*0.5,size.width*0.46,size.height*(0.20+0.02*v));
-    dome(size.width*0.16,size.width*0.30,size.height*0.13);
-    dome(size.width*0.85,size.width*0.28,size.height*0.15);
-    minaret(size.width*0.07,size.height*0.42);
-    minaret(size.width*0.94,size.height*0.46);
+    dome(size.width*0.5,size.width*0.48,size.height*(0.20+0.02*v));
+    dome(size.width*0.15,size.width*0.30,size.height*0.12);
+    dome(size.width*0.86,size.width*0.28,size.height*0.14);
+    minaret(size.width*0.06,size.height*0.44);
+    minaret(size.width*0.95,size.height*0.48);
     if(v==1||v==3){minaret(size.width*0.30,size.height*0.34);minaret(size.width*0.71,size.height*0.34);}
-    canvas.drawRect(Rect.fromLTRB(0,base-4,size.width,size.height),sil);
-    // warm windows
-    final win=Paint()..color=gold.withValues(alpha:0.85);
-    for(var i=0;i<26;i++){final x=rnd.nextDouble()*size.width;final y=base-size.height*0.16+rnd.nextDouble()*size.height*0.13;
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x,y,3.4,6),const Radius.circular(2)),win);}
-    // hanging lanterns on some themes
+    canvas.drawRect(Rect.fromLTRB(0,base-3,size.width,size.height),sil);
+    // palm silhouettes
+    void palm(double cx,double h){
+      final trunk=Paint()..color=sil.color..strokeWidth=4..style=PaintingStyle.stroke;
+      canvas.drawLine(Offset(cx,base),Offset(cx+8,base-h),trunk);
+      for(var i=0;i<7;i++){
+        final a=math.pi*(0.08+i*0.14);
+        final end=Offset(cx+8+math.cos(a)*34,base-h-math.sin(a)*20+12);
+        final frond=Path()..moveTo(cx+8,base-h)
+          ..quadraticBezierTo(cx+8+math.cos(a)*20,base-h-18,end.dx,end.dy);
+        canvas.drawPath(frond,Paint()..color=sil.color..strokeWidth=3..style=PaintingStyle.stroke);
+      }
+    }
+    palm(size.width*0.22,size.height*0.17);
+    palm(size.width*0.79,size.height*0.15);
+    // hanging lanterns
     if(index%3==0){
       for(final fx in [0.14,0.86]){
         final x=size.width*fx; final top=size.height*0.05;
-        canvas.drawLine(Offset(x,0),Offset(x,top+18),Paint()..color=gold.withValues(alpha:0.8)..strokeWidth=1.4);
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x-11,top+18,22,34),const Radius.circular(9)),Paint()..color=gold.withValues(alpha:0.28));
+        canvas.drawLine(Offset(x,0),Offset(x,top+18),Paint()..color=gold.withValues(alpha:0.85)..strokeWidth=1.4);
+        canvas.drawCircle(Offset(x,top+35),17,Paint()..color=gold.withValues(alpha:0.20));
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x-11,top+18,22,34),const Radius.circular(9)),Paint()..color=gold.withValues(alpha:0.30));
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x-11,top+18,22,34),const Radius.circular(9)),Paint()..color=gold..style=PaintingStyle.stroke..strokeWidth=1.6);
-        canvas.drawCircle(Offset(x,top+35),5,Paint()..color=Colors.amber.withValues(alpha:0.95));
+        canvas.drawCircle(Offset(x,top+35),5,Paint()..color=Colors.amber);
       }
     }
+    // vignette + readability dark overlay (stronger top/bottom)
+    canvas.drawRect(rect,Paint()..shader=LinearGradient(
+      begin:Alignment.topCenter,end:Alignment.bottomCenter,
+      stops:const [0,0.35,0.7,1],
+      colors:[Colors.black.withValues(alpha:0.34),Colors.black.withValues(alpha:0.10),
+              Colors.black.withValues(alpha:0.16),Colors.black.withValues(alpha:0.42)]).createShader(rect));
   }
   @override bool shouldRepaint(_ScenePainter old)=>old.index!=index;
 }
