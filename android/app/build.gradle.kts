@@ -72,4 +72,4 @@ tasks.register("generateLauncherIcons") {
         }
     }
 }
-tasks.named("preBuild") { dependsOn("generateLauncherIcons") }
+tasks.matching { it.name == "preBuild" || it.name.startsWith("merge") && it.name.endsWith("Resources") }.configureEach { dependsOn("generateLauncherIcons") }
