@@ -16,8 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'dart:convert';
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/services.dart' show rootBundle, Clipboard, ClipboardData;
 
 const green = Color(0xFF075B43);
 const gold = Color(0xFFD8B45A);
@@ -777,8 +776,8 @@ class HadithListPage extends StatelessWidget{final String title;final List<(Stri
   ])))));}
 class ContactPage extends StatelessWidget{const ContactPage({super.key});
   Future<void> _open(BuildContext context,String url) async {
-    final ok=await launchUrl(Uri.parse(url),mode:LaunchMode.externalApplication);
-    if(!ok&&context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر فتح الرابط')));
+    await Clipboard.setData(ClipboardData(text:url));
+    if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم نسخ الرابط: $url')));
   }
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('contact'),body:ListView(padding:const EdgeInsets.all(16),children:[
     FutureBuilder<String>(future:rootBundle.loadString('assets/icon.b64'),builder:(c,snap){
