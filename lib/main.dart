@@ -296,14 +296,26 @@ class _HomePageState extends State<HomePage>{
       const LiveClockHeader(),
       const SizedBox(height:16),
       const PrayerTable(),
-      const SizedBox(height:16),
-      Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(children:[
-        const Text('صدقة جارية',style:TextStyle(color:green,fontSize:24,fontWeight:FontWeight.bold)),const SizedBox(height:10),
-        const Text('إهداء إلى روح المرحوم\nخميس عاشور الجنابي\n\nنسأل الله أن يجعل هذا العمل في ميزان حسناته، وأن يغفر له ويرحمه ويسكنه فسيح جناته.',textAlign:TextAlign.center,style:TextStyle(fontSize:18,height:1.8)),
-      ]))),
-      if(last!=null)Card(child:ListTile(leading:const Icon(Icons.bookmark,color:green),title:Text(t('last')),subtitle:Text(last!),trailing:const Icon(Icons.chevron_left),onTap:(){
+      if(last!=null)Card(child:ListTile(leading:Icon(Icons.bookmark,color:bgPrimary),title:Text(t('last')),subtitle:Text(last!),trailing:const Icon(Icons.chevron_left),onTap:(){
         final parts=last!.split(':');Navigator.push(context,MaterialPageRoute(builder:(_)=>ReaderPage(surah:int.parse(parts[0]),initialVerse:int.parse(parts[1]))));
       })),
+      const SizedBox(height:20),
+      Container(padding:const EdgeInsets.symmetric(horizontal:22,vertical:24),
+        decoration:BoxDecoration(color:Colors.black.withValues(alpha:0.38),borderRadius:material.BorderRadius.circular(24),border:Border.all(color:gold,width:1.6)),
+        child:Column(children:[
+          const Icon(Icons.volunteer_activism,color:gold,size:38),
+          const SizedBox(height:10),
+          const Text('صدقة جارية',textAlign:TextAlign.center,style:TextStyle(color:gold,fontSize:27,fontWeight:FontWeight.bold)),
+          const SizedBox(height:8),
+          const Text('عن روح المرحوم',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70,fontSize:16)),
+          const SizedBox(height:4),
+          const Text('خميس عاشور الجنابي',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.bold,height:1.5)),
+          const Padding(padding:EdgeInsets.symmetric(vertical:14),child:Divider(color:gold,thickness:1,indent:50,endIndent:50)),
+          const Text('نسأل الله أن يجعل هذا العمل في ميزان حسناته،\nوأن يغفر له ويرحمه ويسكنه فسيح جناته.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:17,height:1.9)),
+          const SizedBox(height:8),
+          const Text('اللهم اجعل ثوابه صدقة جارية له إلى يوم الدين',textAlign:TextAlign.center,style:TextStyle(color:gold,fontSize:15,height:1.8)),
+        ])),
+      const SizedBox(height:10),
     ]);
   }
 }
