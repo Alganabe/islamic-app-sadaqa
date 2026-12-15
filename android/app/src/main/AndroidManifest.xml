@@ -6,9 +6,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <application
-        android:label="التطبيق الإسلامي" android:supportsRtl="true" android:usesCleartextTraffic="true"
+        android:label="صلاتك" android:supportsRtl="true" android:usesCleartextTraffic="true"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@drawable/ic_launcher_salatuk">
         <activity
             android:name=".MainActivity"
             android:exported="true"

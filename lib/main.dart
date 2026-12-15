@@ -65,7 +65,7 @@ const _tr = <String,Map<String,String>>{
  'surahs':{'ar':'السور','en':'Surahs','de':'Suren'},'juz':{'ar':'الأجزاء','en':'Juz','de':'Juz'},
  'repeat':{'ar':'التكرار','en':'Repeat','de':'Wiederholung'},'download':{'ar':'تحميل للاستماع دون إنترنت','en':'Download for offline','de':'Offline herunterladen'},
  'autoLocation':{'ar':'تحديد الموقع تلقائياً','en':'Detect location','de':'Standort erkennen'},
- 'appName':{'ar':'التطبيق الإسلامي','en':'Noor Al-Quran','de':'Noor Al-Quran'},
+ 'appName':{'ar':'صلاتك','en':'Salatuk','de':'Salatuk'},
 };
 String t(String k)=>_tr[k]?[S.language]??_tr[k]?['ar']??k;
 bool get isAr=>S.language=='ar';
