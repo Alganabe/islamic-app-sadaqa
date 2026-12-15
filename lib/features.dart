@@ -347,8 +347,8 @@ class SettingsSections extends StatelessWidget{const SettingsSections({super.key
 class LanguagePage extends StatelessWidget{const LanguagePage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'اللغة',body:ListView(children:[
     for(final e in [('ar','العربية'),('en','English'),('de','Deutsch')])
-      RadioListTile<String>(title:Text(e.$2),value:e.$1,groupValue:S.language,
-        onChanged:(v){if(v!=null)updateSettings((s)=>s.language=v);}),
+      ListTile(title:Text(e.$2),trailing:S.language==e.$1?const Icon(Icons.check_circle,color:gold):null,
+        onTap:()=>updateSettings((s)=>s.language=e.$1)),
   ]));}}
 class AdhanSettingsPage extends StatefulWidget{const AdhanSettingsPage({super.key});@override State<AdhanSettingsPage> createState()=>_AdhanSettingsPageState();}
 class _AdhanSettingsPageState extends State<AdhanSettingsPage>{double vol=0.8;
