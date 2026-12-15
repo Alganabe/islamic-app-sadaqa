@@ -18,6 +18,8 @@ dependencies:
   shared_preferences: ^2.3.3
   timezone: ^0.10.0
   image: ^4.5.4
+  launcher_icon:
+    path: packages/launcher_icon
 dev_dependencies:
   flutter_test:
     sdk: flutter
