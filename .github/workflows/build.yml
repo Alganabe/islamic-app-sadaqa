@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 jobs:
-  android-web:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,33 +18,43 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Generate missing platforms preserving app code
+      - name: Generate Android preserving app code
         run: |
           cp lib/main.dart /tmp/main.dart
           cp pubspec.yaml /tmp/pubspec.yaml
           cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
-          flutter create --platforms=android,ios,web --org com.alganabe --project-name islamic_app_sadaqa .
+          flutter create --platforms=android --org com.alganabe --project-name islamic_app_sadaqa .
           cp /tmp/main.dart lib/main.dart
           cp /tmp/pubspec.yaml pubspec.yaml
           cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          python3 - << 'PYEOF'
+          import pathlib
+          p=pathlib.Path('android/app/build.gradle.kts');s=p.read_text()
+          s=s.replace('compileSdk = flutter.compileSdkVersion','compileSdk = 36')
+          s=s.replace('compileOptions {','compileOptions {\n        isCoreLibraryDesugaringEnabled = true',1)
+          if 'coreLibraryDesugaring(' not in s:
+              s+='\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+          p.write_text(s)
+          PYEOF
           mkdir -p android/app/src/main/kotlin/com/alganabe/islamicappsadaqa
           printf 'package com.alganabe.islamicappsadaqa\nimport io.flutter.embedding.android.FlutterActivity\nclass MainActivity : FlutterActivity()\n' > android/app/src/main/kotlin/com/alganabe/islamicappsadaqa/MainActivity.kt
           rm -rf android/app/src/main/kotlin/com/alganabe/islamic_app_sadaqa
           sed -i 's/com.alganabe.islamic_app_sadaqa/com.alganabe.islamicappsadaqa/g' android/app/build.gradle.kts
-          sed -i 's/<title>islamic_app_sadaqa<\/title>/<title>التطبيق الإسلامي<\/title>/' web/index.html || true
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build apk --release
-      - run: flutter build web --release
-      - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk Islamic-App-Sadaqa.apk
+      - run: flutter build appbundle --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk Islamic-App-Sadaqa.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Islamic-App-Sadaqa-APK
           path: Islamic-App-Sadaqa.apk
-      - name: Publish APK release
-        uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Islamic-App-Sadaqa-AAB
+          path: build/app/outputs/bundle/release/app-release.aab
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: التطبيق الإسلامي ${{ github.run_number }}
@@ -52,12 +62,7 @@ jobs:
             صدقة جارية عن روح المرحوم خميس عاشور الجنابي.
             حمّل Islamic-App-Sadaqa.apk وثبّته على هاتفك.
           files: Islamic-App-Sadaqa.apk
-      - name: Deploy PWA
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./build/web
-  ios-unsigned:
+  ios:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,10 +77,10 @@ jobs:
           flutter create --platforms=ios --org com.alganabe --project-name islamic_app_sadaqa .
           cp /tmp/main.dart lib/main.dart
           cp /tmp/pubspec.yaml pubspec.yaml
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName التطبيق الإسلامي" ios/Runner/Info.plist || true
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
-      - name: Zip iOS
-        run: cd build/ios/iphoneos && zip -r Islamic-App-Sadaqa-iOS-unsigned.zip Runner.app
+      - run: cd build/ios/iphoneos && zip -r Islamic-App-Sadaqa-iOS-unsigned.zip Runner.app
       - uses: actions/upload-artifact@v4
         with:
           name: Islamic-App-Sadaqa-iOS-unsigned
