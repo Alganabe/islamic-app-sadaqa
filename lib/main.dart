@@ -18,6 +18,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle, Clipboard, ClipboardData;
 
+part 'features.dart';
 const green = Color(0xFF075B43);
 const gold = Color(0xFFD8B45A);
 
@@ -217,6 +218,8 @@ Future<void> schedulePrayerNotifications() async {
   for(var day=0;day<7;day++){
     for(final (name,time) in prayerList(now.add(Duration(days:day)))){
       if(name=='الشروق'||time.isBefore(now)) continue;
+      final prefs=await SharedPreferences.getInstance();
+      if(!(prefs.getBool('alert_$name')??true)) continue;
       await notificationsPlugin.zonedSchedule(id++,'حان وقت صلاة $name','حان الآن وقت صلاة $name',tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);
     }
   }
@@ -260,16 +263,16 @@ class MainPage extends StatefulWidget{const MainPage({super.key});@override Stat
 class _MainPageState extends State<MainPage>{
   int tab=0;
   @override Widget build(BuildContext context){
-    final pages=[const HomePage(),const QuranPage(),const AudioPage(),const PrayerPage(),const MorePage()];
+    final pages=[const HomePage(),const PrayerPage(),const MorePage(),const AdhkarPage(),const QuranPage()];
     return Scaffold(
       appBar:AppBar(centerTitle:true,title:Text(t('appName'),style:const TextStyle(fontWeight:FontWeight.bold)),
         actions:[IconButton(icon:const Icon(Icons.settings),tooltip:t('settings'),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsPage())))]),
       drawer:Drawer(child:ListView(children:[
         DrawerHeader(decoration:BoxDecoration(gradient:LinearGradient(colors:bgColors)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.nightlight_round,color:gold,size:48),Text(t('appName'),style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.bold))])),
         ListTile(leading:const Icon(Icons.home),title:Text(t('home')),onTap:(){setState(()=>tab=0);Navigator.pop(context);}),
-        ListTile(leading:const Icon(Icons.menu_book),title:Text(t('quran')),onTap:(){setState(()=>tab=1);Navigator.pop(context);}),
-        ListTile(leading:const Icon(Icons.headphones),title:Text(t('audio')),onTap:(){setState(()=>tab=2);Navigator.pop(context);}),
-        ListTile(leading:const Icon(Icons.access_time),title:Text(t('prayer')),onTap:(){setState(()=>tab=3);Navigator.pop(context);}),
+        ListTile(leading:const Icon(Icons.menu_book),title:Text(t('quran')),onTap:(){setState(()=>tab=4);Navigator.pop(context);}),
+        ListTile(leading:const Icon(Icons.headphones),title:Text(t('audio')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const AudioPage()));}),
+        ListTile(leading:const Icon(Icons.access_time),title:Text(t('prayer')),onTap:(){setState(()=>tab=1);Navigator.pop(context);}),
         ListTile(leading:const Icon(Icons.format_quote),title:Text(t('hadith')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const HadithPage()));}),
         ListTile(leading:const Icon(Icons.volunteer_activism),title:Text(t('duas')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const DuasPage()));}),
         ListTile(leading:const Icon(Icons.support_agent),title:Text(t('contact')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const ContactPage()));}),
@@ -277,11 +280,11 @@ class _MainPageState extends State<MainPage>{
       ])),
       body:pages[tab],
       bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:[
-        NavigationDestination(icon:const Icon(Icons.home),label:t('home')),
-        NavigationDestination(icon:const Icon(Icons.menu_book),label:t('quran')),
-        NavigationDestination(icon:const Icon(Icons.headphones),label:t('audio')),
+        NavigationDestination(icon:const Icon(Icons.explore),label:'استكشف'),
         NavigationDestination(icon:const Icon(Icons.access_time),label:t('prayer')),
         NavigationDestination(icon:const Icon(Icons.grid_view),label:t('more')),
+        NavigationDestination(icon:const Icon(Icons.wb_sunny),label:t('adhkar')),
+        NavigationDestination(icon:const Icon(Icons.menu_book),label:t('quran')),
       ]));
   }
 }
@@ -367,6 +370,7 @@ class _HomePageState extends State<HomePage>{
       const LiveClockHeader(),
       const SizedBox(height:16),
       const PrayerTable(),
+      const SizedBox(height:12),const CircularCountdownCard(),const DailyCard(),const QuickTools(),
       if(last!=null)Card(child:ListTile(leading:Icon(Icons.bookmark,color:bgPrimary),title:Text(t('last')),subtitle:Text(last!),trailing:const Icon(Icons.chevron_left),onTap:(){
         final parts=last!.split(':');Navigator.push(context,MaterialPageRoute(builder:(_)=>ReaderPage(surah:int.parse(parts[0]),initialVerse:int.parse(parts[1]))));
       })),
@@ -413,6 +417,10 @@ class _QuranPageState extends State<QuranPage> with SingleTickerProviderStateMix
     if(mounted)setState((){results=found;searching=false;});
   }
   @override Widget build(BuildContext context)=>Column(children:[
+    Padding(padding:const EdgeInsets.fromLTRB(12,12,12,0),child:Row(children:[
+      Expanded(child:Card(child:ListTile(leading:const Icon(Icons.menu_book,color:green),title:const Text('فتح المصحف'),subtitle:const Text('قراءة بالتجويد والعلامات'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReaderPage(surah:1)))))),
+      Expanded(child:Card(child:ListTile(leading:const Icon(Icons.headphones,color:green),title:const Text('استماع وتنزيل'),subtitle:Text(reciters[S.reciter].name),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AudioPage()))))),
+    ])),
     TabBar(controller:tabs,tabs:[Tab(text:t('surahs')),Tab(text:t('juz')),Tab(text:t('bookmarks'))]),
     Padding(padding:const EdgeInsets.all(12),child:TextField(decoration:InputDecoration(hintText:t('search'),prefixIcon:const Icon(Icons.search),border:const OutlineInputBorder()),onSubmitted:search)),
     if(searching)const LinearProgressIndicator(),
@@ -467,13 +475,13 @@ List<TextSpan> tajweedSpans(String text,double fontSize){
 }
 class ReaderPage extends StatefulWidget{final int surah;final int initialVerse;const ReaderPage({super.key,required this.surah,this.initialVerse=1});@override State<ReaderPage> createState()=>_ReaderPageState();}
 class _ReaderPageState extends State<ReaderPage>{
-  late int surah=widget.surah; Set<String> bookmarks={};
+  late int surah=widget.surah; Set<String> bookmarks={}; bool ayahCards=false;
   static const perPage=10;
   late int page=(widget.initialVerse-1)~/perPage;
   int get pageCount=>(quran.getVerseCount(surah)+perPage-1)~/perPage;
   @override void initState(){super.initState();_load();_saveLast(widget.initialVerse);}
   Future<void> _load() async {final p=await SharedPreferences.getInstance();if(mounted)setState(()=>bookmarks=(p.getStringList('bookmarks')??[]).toSet());}
-  Future<void> _saveLast(int verse) async {final p=await SharedPreferences.getInstance();await p.setString('last','$surah:$verse');}
+  Future<void> _saveLast(int verse) async {final p=await SharedPreferences.getInstance();await p.setString('last','$surah:$verse');if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ موضع القراءة الحالي'),duration:Duration(seconds:1)));}
   Future<void> _toggleBookmark(int verse) async {
     final key='$surah:$verse'; bookmarks.contains(key)?bookmarks.remove(key):bookmarks.add(key);
     final p=await SharedPreferences.getInstance();await p.setStringList('bookmarks',bookmarks.toList());setState((){});
@@ -491,6 +499,8 @@ class _ReaderPageState extends State<ReaderPage>{
       IconButton(icon:const Icon(Icons.text_decrease),onPressed:()=>updateSettings((x)=>x.fontSize=(x.fontSize-2).clamp(18,44))),
       IconButton(icon:const Icon(Icons.text_increase),onPressed:()=>updateSettings((x)=>x.fontSize=(x.fontSize+2).clamp(18,44))),
       IconButton(icon:Icon(bookmarks.contains('$surah:$start')?Icons.bookmark:Icons.bookmark_border),onPressed:()=>_toggleBookmark(start)),
+      IconButton(icon:Icon(ayahCards?Icons.view_agenda:Icons.view_day),tooltip:'آية آية',onPressed:()=>setState(()=>ayahCards=!ayahCards)),
+      IconButton(icon:const Icon(Icons.share),tooltip:'مشاركة/نسخ',onPressed:()async{await Clipboard.setData(ClipboardData(text:'سورة ${quran.getSurahNameArabic(surah)} $start: ${verseTextClean(surah,start)}'));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ الآية للمشاركة')));}),
       IconButton(icon:const Icon(Icons.play_circle),onPressed:()async{
         await player.setLoopMode(S.repeat==2?LoopMode.one:LoopMode.off);
         await player.setUrl(quran.getAudioURLByVerse(surah,start,reciter:reciters[S.reciter].reciter));await player.play();}),
@@ -505,12 +515,20 @@ class _ReaderPageState extends State<ReaderPage>{
             Container(padding:const EdgeInsets.symmetric(horizontal:26,vertical:8),
               decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF075B43),Color(0xFF0E7490),Color(0xFF075B43)]),borderRadius:material.BorderRadius.circular(30),border:Border.all(color:gold,width:1.6)),
               child:Text('سورة ${quran.getSurahNameArabic(surah)}',style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.bold))),
+            Padding(padding:const EdgeInsets.only(top:8),child:Text('الجزء ${juzOf(surah,start)}  •  الحزب ${hizbOf(surah,start)}  •  سورة ${quran.getSurahNameArabic(surah)}',style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold))),
             if(surah!=1&&surah!=9&&page==0)...[
               const SizedBox(height:14),
               Text(quran.basmala,textAlign:TextAlign.center,style:TextStyle(fontSize:s.fontSize+2,height:1.8,color:const Color(0xFF075B43),fontWeight:FontWeight.bold)),
             ],
             const SizedBox(height:12),
-            RichText(textAlign:TextAlign.justify,textDirection:ui.TextDirection.rtl,text:TextSpan(children:spans)),
+            if(ayahCards)...[for(var v=start;v<=end;v++)Card(color:Colors.white70,child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+              RichText(textAlign:TextAlign.center,textDirection:ui.TextDirection.rtl,text:TextSpan(children:[...tajweedSpans(verseTextClean(surah,v),s.fontSize),TextSpan(text:quran.getVerseEndSymbol(v,arabicNumeral:true),style:TextStyle(fontSize:s.fontSize*0.85,color:const Color(0xFF92400E),fontWeight:FontWeight.bold))])),
+              Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+                IconButton(icon:Icon(bookmarks.contains('$surah:$v')?Icons.bookmark:Icons.bookmark_border),onPressed:()=>_toggleBookmark(v)),
+                IconButton(icon:const Icon(Icons.share),onPressed:()async{await Clipboard.setData(ClipboardData(text:'${verseTextClean(surah,v)} [${quran.getSurahNameArabic(surah)} $v]'));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ الآية')));}),
+                IconButton(icon:const Icon(Icons.play_circle),onPressed:()async{await player.setUrl(quran.getAudioURLByVerse(surah,v,reciter:reciters[S.reciter].reciter));await player.play();}),
+              ])])))]
+            else RichText(textAlign:TextAlign.justify,textDirection:ui.TextDirection.rtl,text:TextSpan(children:spans)),
             const SizedBox(height:16),
             Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
               Text('الآيات $start - $end',style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold)),
@@ -568,6 +586,9 @@ class _AudioPageState extends State<AudioPage>{
     if(busy)const LinearProgressIndicator(),
     if(message!=null)Padding(padding:const EdgeInsets.all(10),child:Text(message!,textAlign:TextAlign.center)),
     ElevatedButton.icon(onPressed:busy?null:()=>play(cache:true),icon:const Icon(Icons.download),label:Text(t('download'))),
+    const SizedBox(height:16),
+    Card(color:green,child:ListTile(leading:const Icon(Icons.headphones,color:Colors.white),title:Text(reciters[S.reciter].name,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text('سورة ${quran.getSurahNameArabic(surah)}',style:const TextStyle(color:Colors.white70)),
+      trailing:IconButton(icon:const Icon(Icons.skip_previous,color:Colors.white),tooltip:'السورة التالية',onPressed:surah<114?(){setState((){surah++;verse=1;});play();}:null))),
   ]);
 }
 
@@ -709,10 +730,7 @@ const hadithData=<String,List<(String,String)>>{
   ('من قال سبحان الله وبحمده في يوم مائة مرة حطت خطاياه وإن كانت مثل زبد البحر','متفق عليه')],
 };
 class MorePage extends StatelessWidget{const MorePage({super.key});
-  @override Widget build(BuildContext context){
-    final items=[(Icons.wb_sunny,t('adhkar'),const AdhkarPage()),(Icons.fingerprint,t('tasbih'),const TasbihPage()),(Icons.explore,t('qibla'),const QiblaPage()),(Icons.volunteer_activism,t('duas'),const DuasPage()),(Icons.format_quote,t('hadith'),const HadithPage()),(Icons.calendar_month,t('hijri'),const HijriPage()),(Icons.support_agent,t('contact'),const ContactPage()),(Icons.settings,t('settings'),const SettingsPage())];
-    return ListView(padding:const EdgeInsets.all(15),children:items.map((e)=>Card(child:ListTile(leading:Icon(e.$1,color:green),title:Text(e.$2),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>e.$3))))).toList());
-  }
+  @override Widget build(BuildContext context)=>const ToolsGridPage();
 }
 class SimpleScaffold extends StatelessWidget{final String title;final Widget body;const SimpleScaffold({super.key,required this.title,required this.body});
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(title)),body:body);}
@@ -804,7 +822,7 @@ class HijriPage extends StatelessWidget{const HijriPage({super.key});
 class SettingsPage extends StatefulWidget{const SettingsPage({super.key});@override State<SettingsPage> createState()=>_SettingsPageState();}
 class _SettingsPageState extends State<SettingsPage>{
   @override Widget build(BuildContext context)=>ValueListenableBuilder<AppSettings>(valueListenable:settingsNotifier,builder:(context,s,_)=>
-    SimpleScaffold(title:t('settings'),body:ListView(padding:const EdgeInsets.all(16),children:[
+    SimpleScaffold(title:'الإعدادات العامة',body:ListView(padding:const EdgeInsets.all(16),children:[const SettingsSections(),const SizedBox(height:12),
       DropdownButtonFormField<String>(value:s.language,decoration:InputDecoration(labelText:t('language'),border:const OutlineInputBorder()),
         items:const [DropdownMenuItem(value:'ar',child:Text('العربية')),DropdownMenuItem(value:'en',child:Text('English')),DropdownMenuItem(value:'de',child:Text('Deutsch'))],
         onChanged:(v){if(v!=null)updateSettings((x)=>x.language=v);}),
