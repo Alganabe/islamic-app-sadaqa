@@ -114,10 +114,10 @@ final notificationsPlugin=FlutterLocalNotificationsPlugin();
 Future<void> initNotifications() async {
   if(kIsWeb) return;
   tzdata.initializeTimeZones();
-  try{ final name=await FlutterTimezone.getLocalTimezone(); tz.setLocalLocation(tz.getLocation(name)); }catch(_){}
+  try{ final name=await FlutterTimezone.getLocalTimezone().timeout(const Duration(seconds:3)); tz.setLocalLocation(tz.getLocation(name)); }catch(_){}
   const android=AndroidInitializationSettings('@mipmap/ic_launcher');
   const ios=DarwinInitializationSettings(requestAlertPermission:true,requestBadgePermission:true,requestSoundPermission:true);
-  await notificationsPlugin.initialize(const InitializationSettings(android:android,iOS:ios));
+  await notificationsPlugin.initialize(const InitializationSettings(android:android,iOS:ios)).timeout(const Duration(seconds:5));
 }
 Future<void> requestNotificationPermission() async {
   if(kIsWeb) return;
@@ -154,9 +154,15 @@ Future<void> schedulePrayerNotifications() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await loadSettings();
-  await initNotifications();
+  FlutterError.onError=(details){FlutterError.presentError(details);};
+  ErrorWidget.builder=(details)=>const MaterialApp(home:Scaffold(body:Center(child:Text('صلاتك',style:TextStyle(fontSize:28,fontWeight:FontWeight.bold)))));
+  // Render first frame immediately; never block splash on plugins/storage.
   runApp(const NoorApp());
+  unawaited(_deferredInit());
+}
+Future<void> _deferredInit() async {
+  try{await loadSettings().timeout(const Duration(seconds:3));}catch(_){}
+  try{await initNotifications().timeout(const Duration(seconds:5));}catch(_){}
 }
 
 class NoorApp extends StatelessWidget{
