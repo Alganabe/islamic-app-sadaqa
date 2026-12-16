@@ -53,14 +53,58 @@ tasks.register('installExactLauncherIcon') {
     }
 }
 
+
+tasks.register('installAdhanSounds') {
+    doLast {
+        def sounds = [
+            'adhan_qatami': 'https://archive.org/download/Adhans/AlQtami_Adhan_Fajr.mp3',
+            'adhan_makkah': 'https://archive.org/download/Adhans/mulla.mp3',
+            'adhan_alafasy': 'https://archive.org/download/TataCaraAdzan/Adzan%20by%20Mishari%20Rashid%20al%20%27Afasy%202.mp3'
+        ]
+        def rawDir = new File(rootProject.projectDir, 'app/src/main/res/raw')
+        rawDir.mkdirs()
+        def bitrates = [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0]
+        sounds.each { name, url ->
+            def out = new File(rawDir, name + '.mp3')
+            if (!out.exists() || out.length() < 100000) {
+                println 'Downloading ' + name + ' from ' + url
+                def conn = new URL(url).openConnection()
+                conn.setRequestProperty('User-Agent', 'NoorAlQuran/1.0')
+                conn.connectTimeout = 30000
+                conn.readTimeout = 60000
+                out.bytes = conn.inputStream.bytes
+            }
+            if (out.length() < 100000) throw new GradleException('Adhan sound too small: ' + name + ' ' + out.length())
+            // Takbirat-only file: first ~28 seconds of the same voice.
+            // Parse first MP3 frame bitrate to estimate bytes for 28s.
+            def bytes = out.bytes
+            int offset = 0
+            if (bytes.length > 10 && bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) {
+                offset = 10 + ((bytes[6] & 0x7f) << 21) + ((bytes[7] & 0x7f) << 14) + ((bytes[8] & 0x7f) << 7) + (bytes[9] & 0x7f)
+            }
+            int kbps = 64
+            for (int i = offset; i < Math.min(bytes.length - 4, offset + 4096); i++) {
+                if ((bytes[i] & 0xff) == 0xff && (bytes[i+1] & 0xe0) == 0xe0) {
+                    int idx = (bytes[i+2] >> 4) & 0x0f
+                    if (idx > 0 && idx < 15) { kbps = bitrates[idx]; break }
+                }
+            }
+            int takbirBytes = (int) Math.min(bytes.length, offset + (kbps * 1000 / 8) * 28)
+            def takbir = new File(rawDir, 'takbirat_' + name.substring(6) + '.mp3')
+            takbir.bytes = java.util.Arrays.copyOf(bytes, takbirBytes)
+            println 'Adhan ' + name + ' ' + out.length() + ' bytes, takbirat ' + takbirBytes + ' bytes @' + kbps + 'kbps'
+        }
+    }
+}
+
 afterEvaluate {
     tasks.matching { it.name.startsWith('pre') && it.name.endsWith('Build') }.configureEach {
-        dependsOn 'installExactLauncherIcon'
+        dependsOn 'installExactLauncherIcon', 'installAdhanSounds'
     }
     tasks.matching { it.name.startsWith('process') && it.name.endsWith('Resources') }.configureEach {
-        dependsOn 'installExactLauncherIcon'
+        dependsOn 'installExactLauncherIcon', 'installAdhanSounds'
     }
     tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Resources') }.configureEach {
-        dependsOn 'installExactLauncherIcon'
+        dependsOn 'installExactLauncherIcon', 'installAdhanSounds'
     }
 }

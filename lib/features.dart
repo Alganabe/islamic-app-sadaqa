@@ -349,26 +349,53 @@ class LanguagePage extends StatelessWidget{const LanguagePage({super.key});
         onTap:()=>updateSettings((s)=>s.language=e.$1)),
   ]));}
 class AdhanSettingsPage extends StatefulWidget{const AdhanSettingsPage({super.key});@override State<AdhanSettingsPage> createState()=>_AdhanSettingsPageState();}
-class _AdhanSettingsPageState extends State<AdhanSettingsPage>{double vol=0.8;
-  @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>vol=p.getDouble('adhanVolume')??0.8);});}
+class _AdhanSettingsPageState extends State<AdhanSettingsPage>{double vol=0.8;String voice='qatami';String mode='full';String? playing;
+  @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState((){vol=p.getDouble('adhanVolume')??0.8;voice=p.getString('adhanVoice')??'qatami';mode=p.getString('adhanMode')??'full';});});}
+  Future<void> _save() async {final p=await SharedPreferences.getInstance();await p.setString('adhanVoice',voice);await p.setString('adhanMode',mode);await schedulePrayerNotifications();}
+  Future<void> _preview(String id,String url) async {
+    try{
+      if(playing==id){await player.stop();if(mounted)setState(()=>playing=null);return;}
+      await player.stop();await player.setUrl(url);await player.setVolume(vol);
+      if(mode=='takbirat'){await player.setClip(start:Duration.zero,end:const Duration(seconds:28));}
+      await player.play();if(mounted)setState(()=>playing=id);
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذرت المعاينة، تأكد من الإنترنت. صوت الأذان نفسه يعمل مع الإشعار دون إنترنت.')));}
+  }
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'إعدادات الأذان',body:ListView(padding:const EdgeInsets.all(14),children:[
+    const Text('صوت الأذان',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:green)),
+    for(final v in adhanVoices)
+      Card(child:RadioListTile<String>(value:v.$1,groupValue:voice,title:Text(v.$2),
+        subtitle:const Text('اضغط السماعة للمعاينة'),
+        secondary:IconButton(icon:Icon(playing==v.$1?Icons.stop_circle:Icons.play_circle,color:green,size:34),onPressed:()=>_preview(v.$1,v.$3)),
+        onChanged:(x)async{if(x!=null){setState(()=>voice=x);await _save();}})),
+    const Divider(),
+    const Text('نوع التنبيه',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:green)),
+    Card(child:RadioListTile<String>(value:'full',groupValue:mode,title:const Text('أذان كامل'),onChanged:(x)async{if(x!=null){setState(()=>mode=x);await _save();}})),
+    Card(child:RadioListTile<String>(value:'takbirat',groupValue:mode,title:const Text('تكبيرات فقط'),subtitle:const Text('الله أكبر في بداية الأذان فقط'),onChanged:(x)async{if(x!=null){setState(()=>mode=x);await _save();}})),
+    const Divider(),
     const Text('تنبيه كل صلاة',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:green)),
     for(final n in ['الفجر','الظهر','العصر','المغرب','العشاء'])
       TogglePref(title:'تنبيه صلاة $n',prefKey:'alert_$n'),
     const Divider(),
-    Text('مستوى صوت التنبيه: ${(vol*100).round()}%'),
-    Slider(value:vol,min:0,max:1,divisions:10,onChanged:(v)async{setState(()=>vol=v);
+    Text('مستوى صوت المعاينة: ${(vol*100).round()}%'),
+    Slider(value:vol,min:0,max:1,divisions:10,onChanged:(v)async{setState(()=>vol=v);player.setVolume(v);
       final p=await SharedPreferences.getInstance();await p.setDouble('adhanVolume',v);}),
-    const TogglePref(title:'إيقاف الأذان بقلب الهاتف',prefKey:'adhanFlipStop',def:false,subtitle:'عند تفعيله يُسكت التنبيه عند قلب الهاتف على وجهه'),
     const TogglePref(title:'الاهتزاز مع الأذان',prefKey:'adhanVibrate'),
-    const TogglePref(title:'تنبيه قبل الأذان',prefKey:'adhanBefore',def:false),
     const SectionTile(icon:Icons.alarm,title:'منبه الفجر',page:FajrAlarmPage()),
     const SectionTile(icon:Icons.warning_amber,title:'الأذان لا يعمل؟ الحلول',page:TroubleshootPage()),
   ]));}
+class DhikrIntervalTile extends StatefulWidget{const DhikrIntervalTile({super.key});@override State<DhikrIntervalTile> createState()=>_DhikrIntervalTileState();}
+class _DhikrIntervalTileState extends State<DhikrIntervalTile>{int every=3;
+  @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>every=p.getInt('dhikrEveryHours')??3);});}
+  @override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),
+    child:DropdownButtonFormField<int>(value:every,decoration:const InputDecoration(labelText:'تذكير الذكر كل',border:OutlineInputBorder()),
+      items:const [DropdownMenuItem(value:1,child:Text('ساعة')),DropdownMenuItem(value:2,child:Text('ساعتين')),DropdownMenuItem(value:3,child:Text('3 ساعات')),DropdownMenuItem(value:6,child:Text('6 ساعات'))],
+      onChanged:(v)async{if(v!=null){setState(()=>every=v);final p=await SharedPreferences.getInstance();await p.setInt('dhikrEveryHours',v);await schedulePrayerNotifications();}}));}
 class NotificationsPage extends StatelessWidget{const NotificationsPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'الويدجت والإشعارات',body:ListView(padding:const EdgeInsets.all(14),children:[
     const TogglePref(title:'إشعار مستمر بموعد الصلاة القادمة',prefKey:'persistentNotif',def:false,subtitle:'يبقى ظاهراً في شريط الإشعارات'),
     const TogglePref(title:'تنبيهات الصلاة',prefKey:'prayerNotifMain'),
+    const TogglePref(title:'إشعار تذكير الذكر',prefKey:'dhikrReminder',subtitle:'ذكر يصلك خلال اليوم من 8 صباحاً إلى 9 مساءً'),
+    const DhikrIntervalTile(),
     const TogglePref(title:'تذكير أذكار الصباح والمساء',prefKey:'adhkarReminder',def:false),
     const TogglePref(title:'تذكير يوم الجمعة والصلاة على النبي ﷺ',prefKey:'fridayReminder'),
     Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[

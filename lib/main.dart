@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'dart:convert';
-import 'package:flutter/services.dart' show rootBundle, Clipboard, ClipboardData;
+import 'package:flutter/services.dart' show rootBundle, Clipboard, ClipboardData, MethodChannel;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 
 part 'features.dart';
@@ -121,25 +121,61 @@ adhan.CalculationParameters calcParams(){
 }
 adhan.PrayerTimes prayerFor(DateTime d)=>adhan.PrayerTimes(adhan.Coordinates(S.lat,S.lng),adhan.DateComponents(d.year,d.month,d.day),calcParams());
 List<(String,DateTime)> prayerList(DateTime d){final p=prayerFor(d);return [('الفجر',p.fajr),('الشروق',p.sunrise),('الظهر',p.dhuhr),('العصر',p.asr),('المغرب',p.maghrib),('العشاء',p.isha)];}
+const adhanVoices=[
+ ('qatami','ناصر القطامي','https://archive.org/download/Adhans/AlQtami_Adhan_Fajr.mp3'),
+ ('makkah','الحرم المكي - علي ملا','https://archive.org/download/Adhans/mulla.mp3'),
+ ('alafasy','مشاري راشد العفاسي','https://archive.org/download/TataCaraAdzan/Adzan%20by%20Mishari%20Rashid%20al%20%27Afasy%202.mp3'),
+];
+const dhikrReminders=['سبحان الله وبحمده','الحمد لله','الله أكبر','أستغفر الله العظيم وأتوب إليه','لا حول ولا قوة إلا بالله','اللهم صل وسلم على نبينا محمد ﷺ','لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير'];
 Future<void> schedulePrayerNotifications() async {
   if(kIsWeb) return;
   await notificationsPlugin.cancelAll();
-  if(!S.notifications) return;
+  final prefs=await SharedPreferences.getInstance();
+  final dhikrOn=prefs.getBool('dhikrReminder')??true;
+  if(!S.notifications && !dhikrOn) return;
   await requestNotificationPermission();
   var id=1; final now=DateTime.now();
-  const details=NotificationDetails(
-    android:AndroidNotificationDetails('prayer','مواقيت الصلاة',channelDescription:'تنبيهات دخول أوقات الصلاة',importance:Importance.high,priority:Priority.high),
-    iOS:DarwinNotificationDetails(presentAlert:true,presentSound:true));
-  for(var day=0;day<7;day++){
-    for(final (name,time) in prayerList(now.add(Duration(days:day)))){
-      if(name=='الشروق'||time.isBefore(now)) continue;
-      final prefs=await SharedPreferences.getInstance();
-      if(!(prefs.getBool('alert_$name')??true)) continue;
-      await notificationsPlugin.zonedSchedule(id++,'حان وقت صلاة $name','حان الآن وقت صلاة $name',tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);
+  if(S.notifications){
+    final voice=prefs.getString('adhanVoice')??'qatami';
+    final mode=prefs.getString('adhanMode')??'full';
+    final sound=mode=='takbirat'?'takbirat_$voice':'adhan_$voice';
+    final details=NotificationDetails(
+      android:AndroidNotificationDetails('adhan_${voice}_$mode','الأذان',channelDescription:'صوت الأذان عند دخول وقت الصلاة',importance:Importance.max,priority:Priority.high,playSound:true,sound:RawResourceAndroidNotificationSound(sound),audioAttributesUsage:AudioAttributesUsage.alarm,enableVibration:prefs.getBool('adhanVibrate')??true),
+      iOS:const DarwinNotificationDetails(presentAlert:true,presentSound:true));
+    for(var day=0;day<7;day++){
+      for(final (name,time) in prayerList(now.add(Duration(days:day)))){
+        if(name=='الشروق'||time.isBefore(now)) continue;
+        if(!(prefs.getBool('alert_$name')??true)) continue;
+        await notificationsPlugin.zonedSchedule(id++,'حان وقت صلاة $name','الله أكبر، حان الآن وقت صلاة $name',tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);
+      }
+    }
+  }
+  if(dhikrOn){
+    const details=NotificationDetails(
+      android:AndroidNotificationDetails('dhikr','تذكير الذكر',channelDescription:'إشعارات تذكير بالذكر خلال اليوم',importance:Importance.defaultImportance,priority:Priority.defaultPriority),
+      iOS:DarwinNotificationDetails(presentAlert:true,presentSound:true));
+    final every=prefs.getInt('dhikrEveryHours')??3;
+    var k=0;
+    for(var day=0;day<7;day++){
+      for(var hour=8;hour<=21;hour+=every){
+        final base=now.add(Duration(days:day));
+        final time=DateTime(base.year,base.month,base.day,hour);
+        if(time.isBefore(now)) continue;
+        await notificationsPlugin.zonedSchedule(1000+id++,'تذكير بالذكر',dhikrReminders[k++%dhikrReminders.length],tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);
+      }
     }
   }
 }
-
+Future<void> openExternalLink(BuildContext context,String url) async {
+  try{
+    final ok=await const MethodChannel('noor.alquran/links').invokeMethod<bool>('openUrl',{'url':url});
+    if(ok==true) return;
+    throw Exception('no handler');
+  }catch(_){
+    await Clipboard.setData(ClipboardData(text:url));
+    if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر الفتح، تم نسخ الرابط: $url')));
+  }
+}
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   FlutterError.onError=(details){FlutterError.presentError(details);};
@@ -150,7 +186,7 @@ Future<void> main() async {
 }
 Future<void> _deferredInit() async {
   try{await loadSettings().timeout(const Duration(seconds:3));}catch(_){}
-  try{await initNotifications().timeout(const Duration(seconds:5));}catch(_){}
+  try{await initNotifications().timeout(const Duration(seconds:5));await schedulePrayerNotifications().timeout(const Duration(seconds:8));}catch(_){}
 }
 
 class NoorApp extends StatelessWidget{
@@ -794,22 +830,20 @@ class HadithListPage extends StatelessWidget{final String title;final List<(Stri
     Text(items[i].$2,style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold)),
   ])))));}
 class ContactPage extends StatelessWidget{const ContactPage({super.key});
-  Future<void> _open(BuildContext context,String url) async {
-    await Clipboard.setData(ClipboardData(text:url));
-    if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم نسخ الرابط: $url')));
-  }
+  Future<void> _open(BuildContext context,String url)=>openExternalLink(context,url);
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('contact'),body:ListView(padding:const EdgeInsets.all(16),children:[
     FutureBuilder<String>(future:rootBundle.loadString('assets/icon.b64'),builder:(c,snap){
       if(!snap.hasData)return const Icon(Icons.mosque,size:110,color:gold);
       return ClipRRect(borderRadius:material.BorderRadius.circular(28),child:Image.memory(base64Decode(snap.data!.trim()),width:170,height:170,fit:BoxFit.cover));
     }),
     const SizedBox(height:14),
-    const Text('نور القرآن | Noor Al-Quran',textAlign:TextAlign.center,style:TextStyle(fontSize:24,fontWeight:FontWeight.bold,color:Colors.white)),
+    const Text('نور القرآن | Noor Al-Quran',textAlign:TextAlign.center,style:TextStyle(fontSize:24,fontWeight:FontWeight.bold,color:green)),
     const SizedBox(height:6),
-    const Text('صدقة جارية عن روح المرحوم خميس عاشور الجنابي\nنسأل الله أن يجعل هذا العمل في ميزان حسناته',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70,height:1.8)),
+    const Text('صدقة جارية عن روح المرحوم خميس عاشور الجنابي\nنسأل الله أن يجعل هذا العمل في ميزان حسناته',textAlign:TextAlign.center,style:TextStyle(height:1.8)),
     const SizedBox(height:20),
-    Card(child:ListTile(leading:const Icon(Icons.alternate_email,color:green),title:const Text('حساب X'),subtitle:const Text('@J_T_QQ'),trailing:const Icon(Icons.open_in_new),onTap:()=>_open(context,'https://x.com/J_T_QQ'))),
-    Card(child:ListTile(leading:const Icon(Icons.facebook,color:green),title:const Text('صفحة فيسبوك «العراق كما هو»'),subtitle:const Text('تابعنا على فيسبوك'),trailing:const Icon(Icons.open_in_new),onTap:()=>_open(context,'https://m.facebook.com/profile.php?id=61597542149068'))),
+    Card(child:ListTile(leading:const Icon(Icons.camera_alt,color:green),title:const Text('إنستغرام نور القرآن'),subtitle:const Text('@noor.alquran.app'),trailing:const Icon(Icons.open_in_new),onTap:()=>_open(context,'https://www.instagram.com/noor.alquran.app'))),
+    Card(child:ListTile(leading:const Icon(Icons.alternate_email,color:green),title:const Text('ثريدز نور القرآن'),subtitle:const Text('@noor.alquran.app'),trailing:const Icon(Icons.open_in_new),onTap:()=>_open(context,'https://www.threads.com/@noor.alquran.app'))),
+    Card(child:ListTile(leading:const Icon(Icons.facebook,color:green),title:const Text('فيسبوك نور القرآن'),subtitle:const Text('تابعنا على فيسبوك'),trailing:const Icon(Icons.open_in_new),onTap:()=>_open(context,'https://www.facebook.com/share/1KZiruDGBw/'))),
     const Card(child:ListTile(leading:Icon(Icons.volunteer_activism,color:green),title:Text('دعم التطبيق'),subtitle:Text('قريباً: رابط الدعم سيُضاف هنا. دعاؤكم ومشاركتكم للتطبيق صدقة جارية.'))),
     const Card(child:Padding(padding:EdgeInsets.all(16),child:Text('شارك التطبيق مع من تحب، فالدال على الخير كفاعله.',textAlign:TextAlign.center,style:TextStyle(fontSize:17,height:1.8)))),
   ]));}
