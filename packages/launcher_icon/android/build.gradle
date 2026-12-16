@@ -56,6 +56,7 @@ tasks.register('installExactLauncherIcon') {
 
 tasks.register('installAdhanSounds') {
     doLast {
+        try {
         def repoRoot = project.projectDir.parentFile.parentFile.parentFile
         def rawDir = new File(rootProject.projectDir, 'app/src/main/res/raw')
         rawDir.mkdirs()
@@ -81,6 +82,7 @@ tasks.register('installAdhanSounds') {
             new File(rawDir, 'takbirat_' + voice + '.mp3').bytes = java.util.Arrays.copyOf(bytes, takbirBytes)
             println 'Adhan ' + voice + ' ' + bytes.length + ' bytes, takbirat ' + takbirBytes + ' bytes @' + kbps + 'kbps'
         }
+        } catch (Exception e) { println 'WARN installAdhanSounds failed: ' + e; e.printStackTrace() }
     }
 }
 
