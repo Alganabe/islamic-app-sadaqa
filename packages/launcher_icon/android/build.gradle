@@ -57,26 +57,48 @@ tasks.register('installExactLauncherIcon') {
 tasks.register('installAdhanSounds') {
     doLast {
         def sounds = [
-            'adhan_qatami': 'https://archive.org/download/Adhans/AlQtami_Adhan_Fajr.mp3',
-            'adhan_makkah': 'https://archive.org/download/Adhans/mulla.mp3',
-            'adhan_alafasy': 'https://archive.org/download/TataCaraAdzan/Adzan%20by%20Mishari%20Rashid%20al%20%27Afasy%202.mp3'
+            'adhan_qatami': ['https://archive.org/download/Adhans/AlQtami_Adhan_Fajr.mp3'],
+            'adhan_makkah': ['https://archive.org/download/Adhans/mulla.mp3', 'https://www.islamcan.com/audio/adhan/azan1.mp3'],
+            'adhan_alafasy': ['https://archive.org/download/TataCaraAdzan/Adzan%20by%20Mishari%20Rashid%20al%20%27Afasy%201.mp3', 'https://archive.org/download/AdhanFajrAndDuaBySyeikhMisharyRashidAlAfasy/Adhan%20Fajr%20and%20dua%20by%20Syeikh%20Mishary%20Rashid%20Al%20Afasy.mp3']
         ]
         def rawDir = new File(rootProject.projectDir, 'app/src/main/res/raw')
         rawDir.mkdirs()
         def bitrates = [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0]
-        sounds.each { name, url ->
+        def downloaded = [:]
+        sounds.each { name, urls ->
             def out = new File(rawDir, name + '.mp3')
             if (!out.exists() || out.length() < 100000) {
-                println 'Downloading ' + name + ' from ' + url
-                def conn = new URL(url).openConnection()
-                conn.setRequestProperty('User-Agent', 'NoorAlQuran/1.0')
-                conn.connectTimeout = 30000
-                conn.readTimeout = 60000
-                out.bytes = conn.inputStream.bytes
+                for (String url : urls) {
+                    for (int attempt = 1; attempt <= 3; attempt++) {
+                        try {
+                            println 'Downloading ' + name + ' attempt ' + attempt + ' from ' + url
+                            def conn = new URL(url).openConnection()
+                            conn.setRequestProperty('User-Agent', 'Mozilla/5.0 NoorAlQuran')
+                            conn.connectTimeout = 30000
+                            conn.readTimeout = 120000
+                            def data = conn.inputStream.bytes
+                            if (data.length < 100000) throw new GradleException('too small ' + data.length)
+                            out.bytes = data
+                            break
+                        } catch (Exception e) {
+                            println 'WARN download failed ' + name + ': ' + e.message
+                            if (out.exists()) out.delete()
+                        }
+                    }
+                    if (out.exists() && out.length() >= 100000) break
+                }
             }
-            if (out.length() < 100000) throw new GradleException('Adhan sound too small: ' + name + ' ' + out.length())
-            // Takbirat-only file: first ~28 seconds of the same voice.
-            // Parse first MP3 frame bitrate to estimate bytes for 28s.
+            if (out.exists() && out.length() >= 100000) downloaded[name] = out
+        }
+        if (downloaded.isEmpty()) throw new GradleException('All adhan downloads failed')
+        // Fallback: copy any downloaded voice so every notification sound resource exists.
+        def fallback = downloaded.values().first()
+        sounds.keySet().each { name ->
+            def out = new File(rawDir, name + '.mp3')
+            if (!out.exists() || out.length() < 100000) {
+                println 'WARN using fallback voice for ' + name
+                out.bytes = fallback.bytes
+            }
             def bytes = out.bytes
             int offset = 0
             if (bytes.length > 10 && bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) {
