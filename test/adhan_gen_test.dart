@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('generate adhan raw sounds from embedded assets', () {
     final raw = Directory('android/app/src/main/res/raw')..createSync(recursive: true);
+    File('${raw.path}/keep.xml').writeAsStringSync('<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/adhan_qatami,@raw/adhan_makkah,@raw/adhan_alafasy,@raw/takbirat_qatami,@raw/takbirat_makkah,@raw/takbirat_alafasy" />\n');
     const bitrates = [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0];
     for (final voice in ['qatami','makkah','alafasy']) {
       final bytes = base64Decode(File('assets/adhan_$voice.b64').readAsStringSync().replaceAll(RegExp(r'\s'), ''));
