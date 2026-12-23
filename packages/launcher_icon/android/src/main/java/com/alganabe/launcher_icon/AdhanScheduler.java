@@ -27,6 +27,8 @@ public class AdhanScheduler {
         Intent in=new Intent(c,AdhanReceiver.class);
         in.putExtra("title",o.optString("title","حان وقت الصلاة"));
         in.putExtra("sound",o.optString("sound","adhan_qatami"));
+        in.putExtra("kind",o.optString("kind","adhan"));
+        in.putExtra("body",o.optString("body",""));
         PendingIntent pi=PendingIntent.getBroadcast(c,id,in,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         if(t<=now){ am.cancel(pi); continue; }
         Intent show=new Intent(c,AdhanReceiver.class);

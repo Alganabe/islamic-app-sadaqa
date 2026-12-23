@@ -163,7 +163,10 @@ Future<void> schedulePrayerNotifications() async {
       for(final (name,time) in prayerList(now.add(Duration(days:day)))){
         if(name=='الشروق'||time.isBefore(now)) continue;
         if(!(prefs.getBool('alert_$name')??true)) continue;
-        nativeList.add({'id':id,'time':time.millisecondsSinceEpoch,'title':'حان وقت صلاة $name','sound':sound});
+        final hh=time.hour.toString().padLeft(2,'0'); final mm=time.minute.toString().padLeft(2,'0');
+        if(prefs.getBool('prePrayerNotif')??true) nativeList.add({'id':5000+id,'time':time.subtract(const Duration(minutes:10)).millisecondsSinceEpoch,'title':'الصلاة بعد ١٠ دقائق','body':'صلاة $name الساعة $hh:$mm','sound':sound,'kind':'pre'});
+        nativeList.add({'id':id,'time':time.millisecondsSinceEpoch,'title':'حان وقت صلاة $name','sound':sound,'kind':'adhan'});
+        if(prefs.getBool('iqamaPopup')??true){final iq=prefs.getInt('iqamaMinutes')??15; nativeList.add({'id':7000+id,'time':time.add(Duration(minutes:iq)).millisecondsSinceEpoch,'title':'إقامة صلاة $name','sound':'takbirat_$voice','kind':'iqama'});}
         id++; // native AlarmClock + full-screen popup handles adhan; exact FLN scheduling could throw and block it
       }
     }

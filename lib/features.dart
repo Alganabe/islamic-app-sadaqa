@@ -352,6 +352,12 @@ class LanguagePage extends StatelessWidget{const LanguagePage({super.key});
       ListTile(title:Text(e.$2),trailing:S.language==e.$1?const Icon(Icons.check_circle,color:gold):null,
         onTap:()=>updateSettings((s)=>s.language=e.$1)),
   ]));}
+class IqamaMinutesTile extends StatefulWidget{const IqamaMinutesTile({super.key});@override State<IqamaMinutesTile> createState()=>_IqamaMinutesTileState();}
+class _IqamaMinutesTileState extends State<IqamaMinutesTile>{int mins=15;
+  @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>mins=p.getInt('iqamaMinutes')??15);});}
+  @override Widget build(BuildContext context)=>ListTile(title:const Text('الإقامة بعد الأذان'),subtitle:Text('$mins دقيقة'),
+    trailing:DropdownButton<int>(value:mins,items:const [10,15,20,25,30].map((e)=>DropdownMenuItem(value:e,child:Text('$e دقيقة'))).toList(),
+      onChanged:(v)async{if(v!=null){setState(()=>mins=v);final p=await SharedPreferences.getInstance();await p.setInt('iqamaMinutes',v);await schedulePrayerNotifications();}}));}
 class AdhanSettingsPage extends StatefulWidget{const AdhanSettingsPage({super.key});@override State<AdhanSettingsPage> createState()=>_AdhanSettingsPageState();}
 class _AdhanSettingsPageState extends State<AdhanSettingsPage>{double vol=0.8;String voice='qatami';String mode='full';String? playing;
   @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState((){vol=p.getDouble('adhanVolume')??0.8;voice=p.getString('adhanVoice')??'qatami';mode=p.getString('adhanMode')??'full';});});}
@@ -384,6 +390,9 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage>{double vol=0.8;St
     Slider(value:vol,min:0,max:1,divisions:10,onChanged:(v)async{setState(()=>vol=v);player.setVolume(v);
       final p=await SharedPreferences.getInstance();await p.setDouble('adhanVolume',v);}),
     const TogglePref(title:'الاهتزاز مع الأذان',prefKey:'adhanVibrate'),
+    const TogglePref(title:'تنبيه قبل الصلاة بعشر دقائق',prefKey:'prePrayerNotif',subtitle:'الصلاة بعد ١٠ دقائق مع اسم الصلاة ووقتها'),
+    const TogglePref(title:'منبثق الإقامة بالشعار',prefKey:'iqamaPopup',subtitle:'يظهر ملء الشاشة عند وقت الإقامة'),
+    const IqamaMinutesTile(),
     const Divider(),
     const Text('تجربة الأذان خارج التطبيق',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:green)),
     const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('اضغط الزر ثم أغلق التطبيق واقفل الشاشة، وسيؤذن بعد دقيقة واحدة. فعّل المنبهات الدقيقة وأوقف تقييد البطارية حتى لا يؤخر الهاتف الأذان.',style:TextStyle(height:1.8))),
