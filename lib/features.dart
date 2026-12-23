@@ -421,7 +421,7 @@ class NotificationsPage extends StatelessWidget{const NotificationsPage({super.k
       const Icon(Icons.widgets,size:50,color:green),
       const Text('ويدجت الشاشة الرئيسية',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
       Text('الصلاة القادمة: ${nextPrayer(DateTime.now()).$1} ${DateFormat.Hm().format(nextPrayer(DateTime.now()).$2)}'),
-      const Text('قريباً: ويدجت يعرض مواقيت الصلاة والعد التنازلي على الشاشة الرئيسية.',textAlign:TextAlign.center,style:TextStyle(height:1.8)),
+      const Text('الويدجت جاهز: اضغط مطولاً على الشاشة الرئيسية ← الويدجتات ← نور القرآن ← «الصلاة القادمة»، وسيعرض الصلاة القادمة ووقتها والعد التنازلي.',textAlign:TextAlign.center,style:TextStyle(height:1.8)),
     ]))),
   ]));}
 class FridayPage extends StatefulWidget{const FridayPage({super.key});@override State<FridayPage> createState()=>_FridayPageState();}

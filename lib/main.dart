@@ -132,6 +132,20 @@ const adhanVoices=[
 const dhikrReminders=['سبحان الله وبحمده','الحمد لله','الله أكبر','أستغفر الله العظيم وأتوب إليه','لا حول ولا قوة إلا بالله','اللهم صل وسلم على نبينا محمد ﷺ','لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير'];
 Future<void> schedulePrayerNotifications() async {
   if(kIsWeb) return;
+  try {
+    final wp = await SharedPreferences.getInstance();
+    final nowW = DateTime.now();
+    final list = <Map<String, Object>>[];
+    for (var day = 0; day < 3; day++) {
+      for (final (name, time) in prayerList(nowW.add(Duration(days: day)))) {
+        if (name == 'الشروق') continue;
+        list.add({'n': name, 't': time.millisecondsSinceEpoch});
+      }
+    }
+    await wp.setString('widgetPrayers', jsonEncode(list));
+    await wp.setString('widgetCity', S.city);
+    await const MethodChannel('noor.alquran/widget').invokeMethod('updateWidget');
+  } catch (_) {}
   await notificationsPlugin.cancelAll();
   final prefs=await SharedPreferences.getInstance();
   final dhikrOn=prefs.getBool('dhikrReminder')??true;
