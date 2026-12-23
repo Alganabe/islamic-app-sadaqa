@@ -26,7 +26,7 @@ public class AdhanActivity extends Activity {
     stop.setOnClickListener(v->{ Intent i=new Intent(this,AdhanService.class); i.setAction("STOP"); startService(i); finish(); });
     setContentView(root);
     done=new BroadcastReceiver(){ public void onReceive(Context c,Intent i){ finish(); } };
-    registerReceiver(done,new IntentFilter("com.alganabe.ADHAN_DONE"));
+    if(Build.VERSION.SDK_INT>=33) registerReceiver(done,new IntentFilter("com.alganabe.ADHAN_DONE"),Context.RECEIVER_NOT_EXPORTED); else registerReceiver(done,new IntentFilter("com.alganabe.ADHAN_DONE"));
   }
   protected void onDestroy(){ if(done!=null) try{unregisterReceiver(done);}catch(Exception ignored){} super.onDestroy(); }
 }
