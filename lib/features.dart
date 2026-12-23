@@ -380,6 +380,21 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage>{double vol=0.8;St
     Slider(value:vol,min:0,max:1,divisions:10,onChanged:(v)async{setState(()=>vol=v);player.setVolume(v);
       final p=await SharedPreferences.getInstance();await p.setDouble('adhanVolume',v);}),
     const TogglePref(title:'الاهتزاز مع الأذان',prefKey:'adhanVibrate'),
+    const Divider(),
+    const Text('تجربة الأذان خارج التطبيق',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:green)),
+    const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('اضغط الزر ثم أغلق التطبيق واقفل الشاشة، وسيؤذن بعد دقيقة واحدة. فعّل المنبهات الدقيقة وأوقف تقييد البطارية حتى لا يؤخر الهاتف الأذان.',style:TextStyle(height:1.8))),
+    ElevatedButton.icon(icon:const Icon(Icons.alarm),label:const Text('تجربة الأذان بعد دقيقة'),onPressed:() async {
+      final prefs=await SharedPreferences.getInstance();
+      final v=prefs.getString('adhanVoice')??'qatami'; final md=prefs.getString('adhanMode')??'full';
+      final sound=md=='takbirat'?'takbirat_$v':'adhan_$v';
+      final when=DateTime.now().add(const Duration(minutes:1));
+      await schedulePrayerNotifications();
+      try{await const MethodChannel('noor.alquran/links').invokeMethod('scheduleAdhan',{'json':jsonEncode([{'id':9999,'time':when.millisecondsSinceEpoch,'title':'تجربة الأذان','sound':sound}]),'append':true});}catch(_){}
+      if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تمت الجدولة، أغلق التطبيق وانتظر دقيقة')));
+    }),
+    OutlinedButton.icon(icon:const Icon(Icons.alarm_on),label:const Text('تفعيل المنبهات الدقيقة'),onPressed:() async {try{await const MethodChannel('noor.alquran/links').invokeMethod('openSettings',{'type':'exact'});}catch(_){}}),
+    OutlinedButton.icon(icon:const Icon(Icons.battery_saver),label:const Text('إيقاف تقييد البطارية عن التطبيق'),onPressed:() async {try{await const MethodChannel('noor.alquran/links').invokeMethod('openSettings',{'type':'battery'});}catch(_){}}),
+    OutlinedButton.icon(icon:const Icon(Icons.notifications),label:const Text('إعدادات إشعارات التطبيق'),onPressed:() async {try{await const MethodChannel('noor.alquran/links').invokeMethod('openSettings',{'type':'notifications'});}catch(_){}}),
     const SectionTile(icon:Icons.alarm,title:'منبه الفجر',page:FajrAlarmPage()),
     const SectionTile(icon:Icons.warning_amber,title:'الأذان لا يعمل؟ الحلول',page:TroubleshootPage()),
   ]));}

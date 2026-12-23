@@ -107,7 +107,9 @@ Future<void> initNotifications() async {
 }
 Future<void> requestNotificationPermission() async {
   if(kIsWeb) return;
-  await notificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+  final androidPlugin=notificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  await androidPlugin?.requestNotificationsPermission();
+  try{await androidPlugin?.requestExactAlarmsPermission();}catch(_){}
   await notificationsPlugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(alert:true,badge:true,sound:true);
 }
 adhan.CalculationParameters calcParams(){
@@ -134,22 +136,24 @@ Future<void> schedulePrayerNotifications() async {
   final dhikrOn=prefs.getBool('dhikrReminder')??true;
   if(!S.notifications && !dhikrOn) return;
   await requestNotificationPermission();
-  var id=1; final now=DateTime.now();
+  var id=1; final now=DateTime.now(); final nativeList=<Map<String,Object>>[];
   if(S.notifications){
     final voice=prefs.getString('adhanVoice')??'qatami';
     final mode=prefs.getString('adhanMode')??'full';
     final sound=mode=='takbirat'?'takbirat_$voice':'adhan_$voice';
     final details=NotificationDetails(
-      android:AndroidNotificationDetails('adhan_${voice}_$mode','الأذان',channelDescription:'صوت الأذان عند دخول وقت الصلاة',importance:Importance.max,priority:Priority.high,playSound:true,sound:RawResourceAndroidNotificationSound(sound),audioAttributesUsage:AudioAttributesUsage.alarm,enableVibration:prefs.getBool('adhanVibrate')??true),
+      android:AndroidNotificationDetails('adhan_${voice}_$mode','الأذان',channelDescription:'صوت الأذان عند دخول وقت الصلاة',importance:Importance.max,priority:Priority.high,playSound:true,sound:RawResourceAndroidNotificationSound(sound),audioAttributesUsage:AudioAttributesUsage.alarm,enableVibration:prefs.getBool('adhanVibrate')??true,fullScreenIntent:true,category:AndroidNotificationCategory.alarm,visibility:NotificationVisibility.public,ongoing:true,autoCancel:false),
       iOS:const DarwinNotificationDetails(presentAlert:true,presentSound:true));
     for(var day=0;day<7;day++){
       for(final (name,time) in prayerList(now.add(Duration(days:day)))){
         if(name=='الشروق'||time.isBefore(now)) continue;
         if(!(prefs.getBool('alert_$name')??true)) continue;
-        await notificationsPlugin.zonedSchedule(id++,'حان وقت صلاة $name','الله أكبر، حان الآن وقت صلاة $name',tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);
+        nativeList.add({'id':id,'time':time.millisecondsSinceEpoch,'title':'حان وقت صلاة $name','sound':sound});
+        await notificationsPlugin.zonedSchedule(id++,'حان وقت صلاة $name','الله أكبر، حان الآن وقت صلاة $name',tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.exactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);
       }
     }
   }
+  try{await const MethodChannel('noor.alquran/links').invokeMethod('scheduleAdhan',{'json':jsonEncode(nativeList)});}catch(_){}
   if(dhikrOn){
     const details=NotificationDetails(
       android:AndroidNotificationDetails('dhikr','تذكير الذكر',channelDescription:'إشعارات تذكير بالذكر خلال اليوم',importance:Importance.defaultImportance,priority:Priority.defaultPriority),
@@ -814,21 +818,38 @@ class QiblaPage extends StatelessWidget{const QiblaPage({super.key});
   }
 }
 
+Future<void> speakArabic(String text) async {
+  try{await const MethodChannel('noor.alquran/links').invokeMethod('speak',{'text':text});}catch(_){}
+}
+Future<void> stopSpeak() async {
+  try{await const MethodChannel('noor.alquran/links').invokeMethod('stopSpeak');}catch(_){}
+}
+class SpeakableCard extends StatefulWidget{final String text;final String? subtitle;const SpeakableCard({super.key,required this.text,this.subtitle});@override State<SpeakableCard> createState()=>_SpeakableCardState();}
+class _SpeakableCardState extends State<SpeakableCard>{bool playing=false;
+  Future<void> _toggle() async {
+    if(playing){await stopSpeak();if(mounted)setState(()=>playing=false);return;}
+    await speakArabic(widget.subtitle==null?widget.text:'${widget.text}. ${widget.subtitle}');
+    if(mounted)setState(()=>playing=true);
+  }
+  @override Widget build(BuildContext context)=>Card(margin:const EdgeInsets.all(10),child:InkWell(onTap:_toggle,child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
+    Text(widget.text,textAlign:TextAlign.center,style:const TextStyle(fontSize:20,height:1.9)),
+    if(widget.subtitle!=null)...[const SizedBox(height:10),Text(widget.subtitle!,style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold))],
+    const SizedBox(height:8),
+    Icon(playing?Icons.stop_circle:Icons.play_circle,color:green,size:36),
+    Text(playing?'اضغط للإيقاف':'اضغط للاستماع',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
+  ]))));
+}
 class DuasPage extends StatelessWidget{const DuasPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('duas'),body:ListView(children:duaCategories.keys.map((k)=>Card(child:ListTile(leading:const Icon(Icons.volunteer_activism,color:green),title:Text(k),subtitle:Text('${duaCategories[k]!.length} أدعية'),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DuaListPage(title:k,items:duaCategories[k]!)))))).toList()));}
 class DuaListPage extends StatelessWidget{final String title;final List<String> items;const DuaListPage({super.key,required this.title,required this.items});
-  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>Card(margin:const EdgeInsets.all(10),child:Padding(padding:const EdgeInsets.all(18),child:Text(items[i],textAlign:TextAlign.center,style:const TextStyle(fontSize:20,height:1.9))))));}
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>SpeakableCard(text:items[i])));}
 class HadithPage extends StatelessWidget{const HadithPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('hadith'),body:ListView(children:[
     const Card(margin:EdgeInsets.all(12),child:Padding(padding:EdgeInsets.all(16),child:Text('قال رسول الله ﷺ',textAlign:TextAlign.center,style:TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:green)))),
     ...hadithData.keys.map((k)=>Card(child:ListTile(leading:const Icon(Icons.format_quote,color:green),title:Text(k),subtitle:Text('${hadithData[k]!.length} أحاديث'),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>HadithListPage(title:k,items:hadithData[k]!)))))),
   ]));}
 class HadithListPage extends StatelessWidget{final String title;final List<(String,String)> items;const HadithListPage({super.key,required this.title,required this.items});
-  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>Card(margin:const EdgeInsets.all(10),child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
-    Text('«${items[i].$1}»',textAlign:TextAlign.center,style:const TextStyle(fontSize:20,height:1.9)),
-    const SizedBox(height:10),
-    Text(items[i].$2,style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold)),
-  ])))));}
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>SpeakableCard(text:'«${items[i].$1}»',subtitle:items[i].$2)));}
 class ContactPage extends StatelessWidget{const ContactPage({super.key});
   Future<void> _open(BuildContext context,String url)=>openExternalLink(context,url);
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('contact'),body:ListView(padding:const EdgeInsets.all(16),children:[
