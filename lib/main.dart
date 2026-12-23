@@ -16,7 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'dart:convert';
-import 'dart:io' show GZipCodec;
+import 'dart:io' show GZipCodec, File, Directory, HttpClient;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart' show rootBundle, Clipboard, ClipboardData, MethodChannel;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 
@@ -497,9 +498,28 @@ class _ReaderPageState extends State<ReaderPage>{
       IconButton(icon:Icon(bookmarks.contains('$surah:$start')?Icons.bookmark:Icons.bookmark_border),onPressed:()=>_toggleBookmark(start)),
       IconButton(icon:Icon(ayahCards?Icons.view_agenda:Icons.view_day),tooltip:'آية آية',onPressed:()=>setState(()=>ayahCards=!ayahCards)),
       IconButton(icon:const Icon(Icons.share),tooltip:'مشاركة/نسخ',onPressed:()async{await Clipboard.setData(ClipboardData(text:'سورة ${quran.getSurahNameArabic(surah)} $start: ${verseTextClean(surah,start)}'));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم نسخ الآية للمشاركة')));}),
-      IconButton(icon:const Icon(Icons.play_circle),onPressed:()async{
-        await player.setLoopMode(S.repeat==2?LoopMode.one:LoopMode.off);
-        await player.setUrl(quran.getAudioURLByVerse(surah,start,reciter:reciters[S.reciter].reciter));await player.play();}),
+      IconButton(icon:const Icon(Icons.play_circle),tooltip:'قراءة الصفحة كاملة',onPressed:()async{
+        try{
+          await player.stop();
+          await player.setLoopMode(LoopMode.off);
+          final sources=<AudioSource>[];
+          for(var v=start;v<=end;v++){
+            final f=await OfflineAudio.file(surah,v);
+            sources.add(await f.exists()?AudioSource.file(f.path):AudioSource.uri(Uri.parse(quran.getAudioURLByVerse(surah,v,reciter:reciters[S.reciter].reciter)),headers:const {'User-Agent':'NoorAlQuran/1.0'}));
+          }
+          await player.setAudioSource(ConcatenatingAudioSource(children:sources));
+          await player.play();
+        }catch(e){
+          if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تشغيل الصفحة، تحقق من الإنترنت')));
+        }}),
+      IconButton(icon:const Icon(Icons.download_for_offline),tooltip:'تنزيل هذه الصفحة دون إنترنت',onPressed:()async{
+        if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('جارٍ تنزيل صوت الصفحة مضغوطاً...')));
+        try{
+          final bytes=await OfflineAudio.download(surah,start,end);
+          if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم تنزيل الصفحة دون إنترنت (${OfflineAudio.formatSize(bytes)})')));
+        }catch(e){
+          if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر التنزيل، تحقق من الإنترنت')));
+        }}),
     ]),body:Column(children:[
       Expanded(child:SingleChildScrollView(padding:const EdgeInsets.all(12),child:Container(
         decoration:BoxDecoration(color:S.dark?const Color(0xFF1E1E1E):const Color(0xFFFFFBEB),borderRadius:material.BorderRadius.circular(18),
@@ -548,7 +568,85 @@ class _ReaderPageState extends State<ReaderPage>{
 
 
 int globalVerseNumber(int surah,int verse){var n=verse;for(var i=1;i<surah;i++)n+=quran.getVerseCount(i);return n;}
+class OfflineAudio{
+  static Future<Directory> _dir() async {
+    final base=await getApplicationDocumentsDirectory();
+    final d=Directory('${base.path}/offline_audio/${S.reciter}');
+    if(!await d.exists())await d.create(recursive:true);
+    return d;
+  }
+  static Future<File> file(int surah,int verse) async => File('${(await _dir()).path}/${surah}_$verse.mp3');
+  static String formatSize(int bytes){
+    if(bytes<=0)return '0 بايت';
+    if(bytes<1024)return '$bytes بايت';
+    if(bytes<1024*1024)return '${(bytes/1024).toStringAsFixed(0)} كيلوبايت';
+    return '${(bytes/1024/1024).toStringAsFixed(1)} ميغابايت';
+  }
+  static Future<int> download(int surah,int from,int to,{void Function(int done,int total)? onProgress}) async {
+    var total=0; final client=HttpClient();
+    try{
+      for(var v=from;v<=to;v++){
+        final f=await file(surah,v);
+        if(await f.exists()&&await f.length()>0){total+=await f.length();}
+        else{
+          Object? err; var ok=false;
+          for(final bitrate in [64,128]){
+            try{
+              final url=quran.getAudioURLByVerse(surah,v,reciter:reciters[S.reciter].reciter,bitrate:bitrate);
+              final req=await client.getUrl(Uri.parse(url));
+              req.headers.set('User-Agent','NoorAlQuran/1.0');
+              final res=await req.close().timeout(const Duration(seconds:30));
+              if(res.statusCode!=200)throw Exception('HTTP ${res.statusCode}');
+              final tmp=File('${f.path}.part');
+              final sink=tmp.openWrite();
+              await res.pipe(sink);
+              if(await tmp.length()==0)throw Exception('empty');
+              await tmp.rename(f.path); ok=true; break;
+            }catch(e){err=e;}
+          }
+          if(!ok)throw err??Exception('download failed');
+          total+=await f.length();
+        }
+        onProgress?.call(v-from+1,to-from+1);
+      }
+    }finally{client.close(force:true);}
+    return total;
+  }
+  static Future<int> surahBytes(int surah) async {
+    final d=await _dir(); var total=0;
+    await for(final e in d.list()){if(e is File&&e.path.split('/').last.startsWith('${surah}_'))total+=await e.length();}
+    return total;
+  }
+  static Future<int> surahCount(int surah) async {
+    final d=await _dir(); var n=0;
+    await for(final e in d.list()){if(e is File&&e.path.split('/').last.startsWith('${surah}_')&&e.path.endsWith('.mp3'))n++;}
+    return n;
+  }
+  static Future<int> totalBytes() async {
+    final base=await getApplicationDocumentsDirectory();
+    final d=Directory('${base.path}/offline_audio'); var total=0;
+    if(await d.exists())await for(final e in d.list(recursive:true)){if(e is File)total+=await e.length();}
+    return total;
+  }
+  static Future<void> deleteSurah(int surah) async {
+    final d=await _dir();
+    await for(final e in d.list()){if(e is File&&e.path.split('/').last.startsWith('${surah}_'))await e.delete();}
+  }
+  static Future<void> deleteAll() async {
+    final base=await getApplicationDocumentsDirectory();
+    final d=Directory('${base.path}/offline_audio');
+    if(await d.exists())await d.delete(recursive:true);
+  }
+}
 Future<void> playAyahAudio(BuildContext context,int surah,int verse) async {
+  try{
+    final local=await OfflineAudio.file(surah,verse);
+    if(await local.exists()&&await local.length()>0){
+      await player.stop(); await player.setLoopMode(LoopMode.off);
+      await player.setAudioSource(AudioSource.file(local.path));
+      await player.play(); return;
+    }
+  }catch(_){}
   final reciter=reciters[S.reciter].reciter;
   final urls=[quran.getAudioURLByVerse(surah,verse,reciter:reciter),
     'https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalVerseNumber(surah,verse)}.mp3'];
@@ -625,6 +723,27 @@ void showAyahOptions(BuildContext context,int surah,int verse,VoidCallback onBoo
 class AudioPage extends StatefulWidget{const AudioPage({super.key});@override State<AudioPage> createState()=>_AudioPageState();}
 class _AudioPageState extends State<AudioPage>{
   int surah=1; int verse=1; bool ayahMode=false; bool busy=false; String? message;
+  int downloadedBytes=0; int downloadedCount=0; int totalDownloadedBytes=0; bool downloading=false; String? downloadProgress;
+  @override void initState(){super.initState();_refreshDownloads();}
+  Future<void> _refreshDownloads() async {
+    final b=await OfflineAudio.surahBytes(surah);
+    final n=await OfflineAudio.surahCount(surah);
+    final t=await OfflineAudio.totalBytes();
+    if(mounted)setState((){downloadedBytes=b;downloadedCount=n;totalDownloadedBytes=t;});
+  }
+  Future<void> _downloadSurah() async {
+    setState((){downloading=true;downloadProgress='جارٍ التنزيل...';});
+    try{
+      final bytes=await OfflineAudio.download(surah,1,quran.getVerseCount(surah),onProgress:(done,total){
+        if(mounted)setState(()=>downloadProgress='جارٍ تنزيل السورة: $done من $total آية');
+      });
+      if(mounted)setState(()=>message='تم تنزيل سورة ${quran.getSurahNameArabic(surah)} دون إنترنت (${OfflineAudio.formatSize(bytes)})');
+    }catch(e){
+      if(mounted)setState(()=>message='تعذر إكمال التنزيل، تحقق من الإنترنت ثم حاول مرة أخرى');
+    }
+    if(mounted)setState((){downloading=false;downloadProgress=null;});
+    await _refreshDownloads();
+  }
   Future<void> play({bool cache=false}) async {
     setState((){busy=true;message='جارٍ تحميل التلاوة...';});
     final reciter=reciters[S.reciter].reciter;
@@ -648,11 +767,11 @@ class _AudioPageState extends State<AudioPage>{
     Text('اختر القارئ والسورة ثم اضغط زر التشغيل الكبير',textAlign:TextAlign.center,style:TextStyle(fontSize:17,fontWeight:FontWeight.bold,color:S.dark?gold:green)),const SizedBox(height:14),
     DropdownButtonFormField<int>(value:S.reciter,style:TextStyle(color:S.dark?Colors.white:Colors.black,fontSize:17),dropdownColor:S.dark?const Color(0xFF262626):Colors.white,decoration:InputDecoration(labelText:t('reciter'),border:const OutlineInputBorder()),
       items:List.generate(reciters.length,(i)=>DropdownMenuItem(value:i,child:Text(reciters[i].name))),
-      onChanged:(v){if(v!=null)updateSettings((s)=>s.reciter=v);setState((){});}),
+      onChanged:(v){if(v!=null)updateSettings((s)=>s.reciter=v);setState((){});_refreshDownloads();}),
     const SizedBox(height:12),
     DropdownButtonFormField<int>(value:surah,style:TextStyle(color:S.dark?Colors.white:Colors.black,fontSize:17),dropdownColor:S.dark?const Color(0xFF262626):Colors.white,decoration:const InputDecoration(labelText:'السورة',border:OutlineInputBorder()),
       items:List.generate(114,(i)=>DropdownMenuItem(value:i+1,child:Text('${i+1} - ${quran.getSurahNameArabic(i+1)}'))),
-      onChanged:(v){if(v!=null)setState((){surah=v;verse=1;});}),
+      onChanged:(v){if(v!=null)setState((){surah=v;verse=1;});_refreshDownloads();}),
     SwitchListTile(title:const Text('تلاوة آية آية'),value:ayahMode,onChanged:(v)=>setState(()=>ayahMode=v)),
     if(ayahMode)Row(children:[const Text('الآية'),Expanded(child:Slider(value:verse.toDouble(),min:1,max:quran.getVerseCount(surah).toDouble(),divisions:math.max(1,quran.getVerseCount(surah)-1),label:'$verse',onChanged:(v)=>setState(()=>verse=v.round()))),Text('$verse')]),
     SegmentedButton<int>(segments:const [ButtonSegment(value:0,label:Text('بدون تكرار')),ButtonSegment(value:1,label:Text('تكرار السورة')),ButtonSegment(value:2,label:Text('تكرار الآية'))],
@@ -667,7 +786,18 @@ class _AudioPageState extends State<AudioPage>{
       ]);}),
     if(busy)const LinearProgressIndicator(),
     if(message!=null)Padding(padding:const EdgeInsets.all(10),child:Text(message!,textAlign:TextAlign.center)),
-    ElevatedButton.icon(onPressed:busy?null:()=>play(cache:true),icon:const Icon(Icons.download),label:Text(t('download'))),
+    const Divider(height:32),
+    const Text('التنزيل للاستماع دون إنترنت (صوت مضغوط 64kbps لمساحة صغيرة)',textAlign:TextAlign.center,style:TextStyle(fontSize:16,fontWeight:FontWeight.bold,color:green)),
+    const SizedBox(height:8),
+    Text('المنزّل من هذه السورة: $downloadedCount من ${quran.getVerseCount(surah)} آية - ${OfflineAudio.formatSize(downloadedBytes)}',textAlign:TextAlign.center),
+    Text('مجموع كل التنزيلات: ${OfflineAudio.formatSize(totalDownloadedBytes)}',textAlign:TextAlign.center),
+    if(downloadProgress!=null)Padding(padding:const EdgeInsets.all(8),child:Text(downloadProgress!,textAlign:TextAlign.center)),
+    if(downloading)const LinearProgressIndicator(),
+    const SizedBox(height:8),
+    ElevatedButton.icon(onPressed:downloading?null:_downloadSurah,icon:const Icon(Icons.download_for_offline),label:const Text('تنزيل السورة كاملة دون إنترنت')),
+    const SizedBox(height:8),
+    OutlinedButton.icon(onPressed:downloading||downloadedBytes==0?null:()async{await OfflineAudio.deleteSurah(surah);await _refreshDownloads();if(mounted)setState(()=>message='تم حذف تنزيل هذه السورة');},icon:const Icon(Icons.delete_outline),label:const Text('حذف تنزيل هذه السورة')),
+    OutlinedButton.icon(onPressed:downloading||totalDownloadedBytes==0?null:()async{await OfflineAudio.deleteAll();await _refreshDownloads();if(mounted)setState(()=>message='تم حذف كل التنزيلات');},icon:const Icon(Icons.delete_sweep_outlined),label:const Text('حذف كل التنزيلات')),
     const SizedBox(height:16),
     Card(color:green,child:ListTile(leading:const Icon(Icons.headphones,color:Colors.white),title:Text(reciters[S.reciter].name,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text('سورة ${quran.getSurahNameArabic(surah)}',style:const TextStyle(color:Colors.white70)),
       trailing:IconButton(icon:const Icon(Icons.skip_previous,color:Colors.white),tooltip:'السورة التالية',onPressed:surah<114?(){setState((){surah++;verse=1;});play();}:null))),
