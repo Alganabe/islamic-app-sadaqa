@@ -265,9 +265,9 @@ class MosquesPage extends StatelessWidget{const MosquesPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'المساجد القريبة',body:ListView(padding:const EdgeInsets.all(16),children:[
     const Icon(Icons.mosque,size:90,color:green),
     Text('مدينتك الحالية: ${S.city}',textAlign:TextAlign.center,style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
-    const Padding(padding:EdgeInsets.all(12),child:Text('قريباً: خريطة مساجد قريبة. حالياً انسخ عبارة البحث والصقها في خرائط هاتفك، أو حدّد موقعك تلقائياً من صفحة الصلاة.',textAlign:TextAlign.center,style:TextStyle(height:1.8))),
-    ElevatedButton.icon(icon:const Icon(Icons.copy),label:const Text('نسخ بحث: مسجد قريب مني'),
-      onPressed:()=>copyText(context,'مسجد قريب مني ${S.city}')),
+    const Padding(padding:EdgeInsets.all(12),child:Text('ابحث عن أقرب مسجد في خرائط هاتفك، أو غيّر مدينتك من الإعدادات.',textAlign:TextAlign.center,style:TextStyle(height:1.8))),
+    ElevatedButton.icon(icon:const Icon(Icons.map),label:const Text('فتح الخرائط: مسجد قريب مني'),
+      onPressed:()=>openExternalLink(context,'https://www.google.com/maps/search/${Uri.encodeComponent('مسجد قريب مني ${S.city}')}')),
     const SectionTile(icon:Icons.explore,title:'اتجاه القبلة',page:QiblaPage()),
     const SectionTile(icon:Icons.location_on,title:'تغيير المدينة',page:LocationPage()),
   ]));}
@@ -422,6 +422,11 @@ class _DhikrIntervalTileState extends State<DhikrIntervalTile>{int every=3;
       onChanged:(v)async{if(v!=null){setState(()=>every=v);final p=await SharedPreferences.getInstance();await p.setInt('dhikrEveryHours',v);await schedulePrayerNotifications();}}));}
 class NotificationsPage extends StatelessWidget{const NotificationsPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:'الويدجت والإشعارات',body:ListView(padding:const EdgeInsets.all(14),children:[
+    ElevatedButton.icon(icon:const Icon(Icons.notifications_active),label:const Text('إرسال إشعار تجريبي الآن'),onPressed:()async{
+      await requestNotificationPermission();
+      try{await const MethodChannel('noor.alquran/links').invokeMethod('testNotification');}catch(_){}
+      await schedulePrayerNotifications();
+    }),
     const TogglePref(title:'إشعار مستمر بموعد الصلاة القادمة',prefKey:'persistentNotif',def:false,subtitle:'يبقى ظاهراً في شريط الإشعارات'),
     const TogglePref(title:'تنبيهات الصلاة',prefKey:'prayerNotifMain'),
     const TogglePref(title:'إشعار تذكير الذكر',prefKey:'dhikrReminder',subtitle:'ذكر يصلك خلال اليوم من 8 صباحاً إلى 9 مساءً'),
@@ -634,8 +639,7 @@ class _LocationPageState extends State<LocationPage>{String query='';String? cou
         items:const [DropdownMenuItem(value:'shafi',child:Text('الشافعي - المالكي - الحنبلي')),DropdownMenuItem(value:'hanafi',child:Text('الحنفي'))],
         onChanged:(v)async{if(v!=null){updateSettings((s)=>s.madhab=v);await schedulePrayerNotifications();setState((){});}}),
       const SizedBox(height:10),
-      const ListTile(title:Text('المرتفعات'),subtitle:Text('غير مستخدمة حالياً - ستضاف لاحقاً للمناطق الجبلية')),
-      const Divider(),
+            const Divider(),
       Text('المدن (${results.length})',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:green)),
       ...results.map((e)=>Card(child:ListTile(
         leading:const Icon(Icons.location_city,color:green),

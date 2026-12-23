@@ -149,16 +149,13 @@ Future<void> schedulePrayerNotifications() async {
   await notificationsPlugin.cancelAll();
   final prefs=await SharedPreferences.getInstance();
   final dhikrOn=prefs.getBool('dhikrReminder')??true;
-  if(!S.notifications && !dhikrOn) return;
+  if(!S.notifications && !dhikrOn && !(prefs.getBool('persistentNotif')??false)) { try{await const MethodChannel('noor.alquran/links').invokeMethod('scheduleAdhan',{'json':'[]'});}catch(_){} return; }
   await requestNotificationPermission();
   var id=1; final now=DateTime.now(); final nativeList=<Map<String,Object>>[];
   if(S.notifications){
     final voice=prefs.getString('adhanVoice')??'qatami';
     final mode=prefs.getString('adhanMode')??'full';
     final sound=mode=='takbirat'?'takbirat_$voice':'adhan_$voice';
-    final details=NotificationDetails(
-      android:AndroidNotificationDetails('adhan_${voice}_$mode','الأذان',channelDescription:'صوت الأذان عند دخول وقت الصلاة',importance:Importance.max,priority:Priority.high,playSound:true,sound:RawResourceAndroidNotificationSound(sound),audioAttributesUsage:AudioAttributesUsage.alarm,enableVibration:prefs.getBool('adhanVibrate')??true,fullScreenIntent:true,category:AndroidNotificationCategory.alarm,visibility:NotificationVisibility.public,ongoing:true,autoCancel:false),
-      iOS:const DarwinNotificationDetails(presentAlert:true,presentSound:true));
     for(var day=0;day<7;day++){
       for(final (name,time) in prayerList(now.add(Duration(days:day)))){
         if(name=='الشروق'||time.isBefore(now)) continue;
@@ -171,22 +168,48 @@ Future<void> schedulePrayerNotifications() async {
       }
     }
   }
-  try{await const MethodChannel('noor.alquran/links').invokeMethod('scheduleAdhan',{'json':jsonEncode(nativeList)});}catch(_){}
+  // Dhikr / adhkar / Friday reminders as native exact alarms (reliable, survive FLN cancelAll)
+  var rid=20000;
+  void addReminder(DateTime time,String title,String body){
+    if(time.isBefore(now))return;
+    nativeList.add({'id':rid++,'time':time.millisecondsSinceEpoch,'title':title,'body':body,'sound':'adhan_qatami','kind':'pre'});
+  }
   if(dhikrOn){
-    const details=NotificationDetails(
-      android:AndroidNotificationDetails('dhikr','تذكير الذكر',channelDescription:'إشعارات تذكير بالذكر خلال اليوم',importance:Importance.defaultImportance,priority:Priority.defaultPriority),
-      iOS:DarwinNotificationDetails(presentAlert:true,presentSound:true));
-    final every=prefs.getInt('dhikrEveryHours')??3;
-    var k=0;
+    final every=prefs.getInt('dhikrEveryHours')??3; var k=0;
+    for(var day=0;day<7;day++)for(var hour=8;hour<=21;hour+=every){
+      final base=now.add(Duration(days:day));
+      addReminder(DateTime(base.year,base.month,base.day,hour),'تذكير بالذكر',dhikrReminders[k++%dhikrReminders.length]);
+    }
+  }
+  if((prefs.getBool('adhkarReminder')??false)||(prefs.getBool('adhkarMorning')??false)||(prefs.getBool('adhkarEvening')??false)){
     for(var day=0;day<7;day++){
-      for(var hour=8;hour<=21;hour+=every){
-        final base=now.add(Duration(days:day));
-        final time=DateTime(base.year,base.month,base.day,hour);
-        if(time.isBefore(now)) continue;
-        try{await notificationsPlugin.zonedSchedule(1000+id++,'تذكير بالذكر',dhikrReminders[k++%dhikrReminders.length],tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);}catch(_){}
+      final list=prayerList(now.add(Duration(days:day)));
+      addReminder(list[0].$2.add(const Duration(minutes:45)),'أذكار الصباح','حان وقت أذكار الصباح، ابدأ يومك بذكر الله');
+      addReminder(list[4].$2.subtract(const Duration(minutes:45)),'أذكار المساء','حان وقت أذكار المساء قبل المغرب');
+    }
+  }
+  if(prefs.getBool('fridayReminder')??true){
+    for(var day=0;day<14;day++){
+      final base=now.add(Duration(days:day));
+      if(base.weekday==DateTime.friday){
+        addReminder(DateTime(base.year,base.month,base.day,9),'يوم الجمعة','اقرأ سورة الكهف وأكثر من الصلاة على النبي ﷺ');
+        addReminder(DateTime(base.year,base.month,base.day,12,30),'الصلاة على النبي ﷺ','اللهم صل وسلم على نبينا محمد');
       }
     }
   }
+  try{await const MethodChannel('noor.alquran/links').invokeMethod('scheduleAdhan',{'json':jsonEncode(nativeList)});}catch(_){}
+  // Persistent next-prayer notification (ongoing, chronometer countdown)
+  try{
+    if(prefs.getBool('persistentNotif')??false){
+      final next=nextPrayer(now);
+      await const MethodChannel('noor.alquran/links').invokeMethod('showPersistent',{
+        'title':'الصلاة القادمة: ${nextPrayerLabel(now,next)}',
+        'body':'${S.city} • ${next.$2.hour.toString().padLeft(2,'0')}:${next.$2.minute.toString().padLeft(2,'0')}',
+        'when':next.$2.millisecondsSinceEpoch});
+    } else {
+      await const MethodChannel('noor.alquran/links').invokeMethod('hidePersistent');
+    }
+  }catch(_){}
 }
 Future<void> openExternalLink(BuildContext context,String url) async {
   try{

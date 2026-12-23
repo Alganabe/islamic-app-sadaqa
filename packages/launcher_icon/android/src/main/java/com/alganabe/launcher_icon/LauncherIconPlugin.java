@@ -51,6 +51,39 @@ public class LauncherIconPlugin implements FlutterPlugin {
             } else if ("stopSpeak".equals(call.method)) {
                 if (tts != null) tts.stop();
                 result.success(true);
+            } else if ("showPersistent".equals(call.method) || "hidePersistent".equals(call.method) || "testNotification".equals(call.method)) {
+                NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+                if ("hidePersistent".equals(call.method)) { if(nm!=null) nm.cancel(8801); result.success(true); }
+                else if (nm==null) { result.success(false); }
+                else {
+                    boolean persistent="showPersistent".equals(call.method);
+                    String chId=persistent?"next_prayer_persistent":"prayer_pre_10";
+                    if (Build.VERSION.SDK_INT>=26) {
+                        NotificationChannel ch=new NotificationChannel(chId,persistent?"الصلاة القادمة":"تنبيه قبل الصلاة",
+                            persistent?NotificationManager.IMPORTANCE_LOW:NotificationManager.IMPORTANCE_HIGH);
+                        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC); nm.createNotificationChannel(ch);
+                    }
+                    Intent open=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                    PendingIntent pi=open==null?null:PendingIntent.getActivity(context,4,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                    Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(context,chId):new Notification.Builder(context);
+                    int icon=context.getResources().getIdentifier("ic_launcher","mipmap",context.getPackageName());
+                    b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setVisibility(Notification.VISIBILITY_PUBLIC);
+                    if (icon!=0) b.setLargeIcon(android.graphics.BitmapFactory.decodeResource(context.getResources(),icon));
+                    if (pi!=null) b.setContentIntent(pi);
+                    if (persistent) {
+                        long when=((Number)call.argument("when")).longValue();
+                        b.setContentTitle((String)call.argument("title")).setContentText((String)call.argument("body"))
+                         .setOngoing(true).setAutoCancel(false).setWhen(when).setShowWhen(true)
+                         .setUsesChronometer(true);
+                        if (Build.VERSION.SDK_INT>=24) b.setChronometerCountDown(true);
+                        nm.notify(8801,b.build());
+                    } else {
+                        b.setContentTitle("إشعار تجريبي").setContentText("الإشعارات تعمل، بارك الله فيك")
+                         .setPriority(Notification.PRIORITY_HIGH).setAutoCancel(true);
+                        nm.notify(8802,b.build());
+                    }
+                    result.success(true);
+                }
             } else if ("adhanStatus".equals(call.method)) {
                 Map<String,Object> m=new HashMap<>();
                 NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
