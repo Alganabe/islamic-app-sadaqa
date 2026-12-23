@@ -27,3 +27,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon.b64
+    - assets/hisn.json
+    - assets/tafsir/muyassar.b64
+    - assets/tafsir/jalalayn.b64

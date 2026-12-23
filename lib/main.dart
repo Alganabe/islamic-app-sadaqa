@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'dart:convert';
+import 'dart:io' show GZipCodec;
 import 'package:flutter/services.dart' show rootBundle, Clipboard, ClipboardData, MethodChannel;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 
@@ -359,7 +360,7 @@ class PrayerTimesCard extends StatelessWidget{
 }
 
 const juzStarts=[(1,1),(2,142),(2,253),(3,93),(4,24),(4,148),(5,82),(6,111),(7,88),(8,41),(9,93),(11,6),(12,53),(15,1),(17,1),(18,75),(21,1),(23,1),(25,21),(27,56),(29,46),(33,31),(36,28),(39,32),(41,47),(46,1),(51,31),(58,1),(67,1),(78,1)];
-String normalize(String s)=>s.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'),'').replaceAll('إ','ا').replaceAll('أ','ا').replaceAll('آ','ا').replaceAll('ى','ي').replaceAll('ة','ه').trim();
+String normalize(String s)=>s.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'),'').replaceAll('إ','ا').replaceAll('أ','ا').replaceAll('آ','ا').replaceAll('ى','ي').replaceAll('ة','ه').replaceAll(RegExp(r'[^\u0621-\u064A0-9 ]'),' ').replaceAll(RegExp(r' +'),' ').trim();
 
 class QuranPage extends StatefulWidget{const QuranPage({super.key});@override State<QuranPage> createState()=>_QuranPageState();}
 class _QuranPageState extends State<QuranPage> with SingleTickerProviderStateMixin{
@@ -569,8 +570,10 @@ void showAyahOptions(BuildContext context,int surah,int verse,VoidCallback onBoo
     ]),
     const Divider(height:28),
     const Text('تفسير الآية',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:green)),
-    Text(tafsirShort['$surah:$verse']??'لا يتوفر تفسير مختصر موثّق داخل التطبيق لهذه الآية بعد. راجع تفسير السعدي أو ابن كثير لهذه الآية، وسيُضاف المختصر تدريجياً دون اختلاق.',style:const TextStyle(fontSize:17,height:1.9)),
-    const Text('المصدر: مختصر بمعنى تفسير السعدي للآيات المدرجة.',style:TextStyle(color:Colors.grey)),
+    FutureBuilder<String>(future:TafsirData.text('muyassar',surah,verse),builder:(c,snap)=>SelectableText(snap.data??'جارٍ تحميل التفسير الكامل...',style:const TextStyle(fontSize:17,height:1.9))),
+    const Text('المصدر: التفسير الميسّر، مجمع الملك فهد. لكل الآيات دون إنترنت.',style:TextStyle(color:Colors.grey)),
+    const SizedBox(height:8),
+    FilledButton.icon(onPressed:()=>nav(c,TafsirPage(surah:surah,verse:verse)),icon:const Icon(Icons.menu_book),label:const Text('افتح خانة التفاسير الكاملة (الميسّر والجلالين)')),
     const SizedBox(height:14),
     const Text('متى / سبب نزولها',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:green)),
     Text('سورة $place.',style:const TextStyle(fontSize:17,height:1.9)),
@@ -818,38 +821,27 @@ class QiblaPage extends StatelessWidget{const QiblaPage({super.key});
   }
 }
 
-Future<void> speakArabic(String text) async {
-  try{await const MethodChannel('noor.alquran/links').invokeMethod('speak',{'text':text});}catch(_){}
-}
-Future<void> stopSpeak() async {
-  try{await const MethodChannel('noor.alquran/links').invokeMethod('stopSpeak');}catch(_){}
-}
-class SpeakableCard extends StatefulWidget{final String text;final String? subtitle;const SpeakableCard({super.key,required this.text,this.subtitle});@override State<SpeakableCard> createState()=>_SpeakableCardState();}
-class _SpeakableCardState extends State<SpeakableCard>{bool playing=false;
-  Future<void> _toggle() async {
-    if(playing){await stopSpeak();if(mounted)setState(()=>playing=false);return;}
-    await speakArabic(widget.subtitle==null?widget.text:'${widget.text}. ${widget.subtitle}');
-    if(mounted)setState(()=>playing=true);
-  }
-  @override Widget build(BuildContext context)=>Card(margin:const EdgeInsets.all(10),child:InkWell(onTap:_toggle,child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
-    Text(widget.text,textAlign:TextAlign.center,style:const TextStyle(fontSize:20,height:1.9)),
-    if(widget.subtitle!=null)...[const SizedBox(height:10),Text(widget.subtitle!,style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold))],
-    const SizedBox(height:8),
-    Icon(playing?Icons.stop_circle:Icons.play_circle,color:green,size:36),
-    Text(playing?'اضغط للإيقاف':'اضغط للاستماع',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
-  ]))));
-}
 class DuasPage extends StatelessWidget{const DuasPage({super.key});
-  @override Widget build(BuildContext context)=>SimpleScaffold(title:t('duas'),body:ListView(children:duaCategories.keys.map((k)=>Card(child:ListTile(leading:const Icon(Icons.volunteer_activism,color:green),title:Text(k),subtitle:Text('${duaCategories[k]!.length} أدعية'),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DuaListPage(title:k,items:duaCategories[k]!)))))).toList()));}
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:t('duas'),body:ListView(children:[
+    Card(color:const Color(0xFFECFDF5),child:ListTile(leading:const Icon(Icons.record_voice_over,color:green,size:32),
+      title:const Text('حصن المسلم كاملاً - صوت حقيقي',style:TextStyle(fontWeight:FontWeight.bold)),
+      subtitle:const Text('267 دعاءً وذكراً بصوت بشري مسجل، ليس ذكاءً اصطناعياً'),
+      trailing:const Icon(Icons.chevron_left),
+      onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const HisnPage())))),
+    ...duaCategories.keys.map((k)=>Card(child:ListTile(leading:const Icon(Icons.volunteer_activism,color:green),
+      title:Text(k),subtitle:Text('${duaCategories[k]!.length} أدعية'),trailing:const Icon(Icons.chevron_left),
+      onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DuaListPage(title:k,items:duaCategories[k]!)))))),
+  ]));
+}
 class DuaListPage extends StatelessWidget{final String title;final List<String> items;const DuaListPage({super.key,required this.title,required this.items});
-  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>SpeakableCard(text:items[i])));}
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>RealAudioCard(text:items[i])));}
 class HadithPage extends StatelessWidget{const HadithPage({super.key});
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('hadith'),body:ListView(children:[
-    const Card(margin:EdgeInsets.all(12),child:Padding(padding:EdgeInsets.all(16),child:Text('قال رسول الله ﷺ',textAlign:TextAlign.center,style:TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:green)))),
+    const Card(margin:EdgeInsets.all(12),child:Padding(padding:EdgeInsets.all(16),child:Text('قال رسول الله ﷺ\nالصوت الحقيقي يظهر فقط حيث يوجد تسجيل بشري موثّق، ولا يُستخدم صوت ذكاء اصطناعي',textAlign:TextAlign.center,style:TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:green)))),
     ...hadithData.keys.map((k)=>Card(child:ListTile(leading:const Icon(Icons.format_quote,color:green),title:Text(k),subtitle:Text('${hadithData[k]!.length} أحاديث'),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>HadithListPage(title:k,items:hadithData[k]!)))))),
   ]));}
 class HadithListPage extends StatelessWidget{final String title;final List<(String,String)> items;const HadithListPage({super.key,required this.title,required this.items});
-  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>SpeakableCard(text:'«${items[i].$1}»',subtitle:items[i].$2)));}
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:title,body:ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>RealAudioCard(text:'«${items[i].$1}»',subtitle:items[i].$2)));}
 class ContactPage extends StatelessWidget{const ContactPage({super.key});
   Future<void> _open(BuildContext context,String url)=>openExternalLink(context,url);
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('contact'),body:ListView(padding:const EdgeInsets.all(16),children:[

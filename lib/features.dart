@@ -74,6 +74,8 @@ List<(IconData,String,Widget)> toolItems(BuildContext c)=>[
  (Icons.checklist,'متتبع الصلوات',const TrackerPage()),
  (Icons.calendar_month,'التقويم الهجري',const HijriPage()),
  (Icons.menu_book,'القرآن الكريم',const QuranPage()),
+ (Icons.auto_stories,'التفاسير الكاملة',const TafsirPage()),
+ (Icons.record_voice_over,'حصن المسلم صوت حقيقي',const HisnPage()),
  (Icons.auto_stories,'الختمة',const KhatmaPage()),
  (Icons.explore,'اتجاه القبلة',const QiblaPage()),
  (Icons.mosque,'المساجد القريبة',const MosquesPage()),
@@ -206,6 +208,8 @@ class LibraryPage extends StatelessWidget{const LibraryPage({super.key});
     for(final e in libraryData.entries)
       Card(child:ExpansionTile(leading:const Icon(Icons.local_library,color:green),title:Text(e.key),
         children:[Padding(padding:const EdgeInsets.all(16),child:Text(e.value,style:const TextStyle(fontSize:17,height:1.9)))])),
+    const SectionTile(icon:Icons.auto_stories,title:'التفاسير الكاملة',subtitle:'الميسّر والجلالين لكل آية دون إنترنت',page:TafsirPage()),
+    const SectionTile(icon:Icons.record_voice_over,title:'حصن المسلم - صوت حقيقي',page:HisnPage()),
     const SectionTile(icon:Icons.format_quote,title:'الأحاديث النبوية',page:HadithPage()),
     const SectionTile(icon:Icons.volunteer_activism,title:'الأدعية',page:DuasPage()),
     const SectionTile(icon:Icons.star,title:'أسماء الله الحسنى',page:NamesPage()),
@@ -631,3 +635,185 @@ class _LocationPageState extends State<LocationPage>{String query='';String? cou
           await schedulePrayerNotifications();setState((){});
           if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تم اختيار ${e.$3}')));}))),
     ]));}}
+
+// ---------- Complete tafsir (offline bundled) ----------
+class TafsirData{
+  static final Map<String,Map<String,Map<String,String>>> _cache={};
+  static Future<Map<String,Map<String,String>>> load(String edition) async {
+    if(_cache.containsKey(edition))return _cache[edition]!;
+    final b64=await rootBundle.loadString('assets/tafsir/$edition.b64');
+    final decoded=utf8.decode(GZipCodec().decode(base64Decode(b64.trim())));
+    final raw=jsonDecode(decoded) as Map<String,dynamic>;
+    final out=<String,Map<String,String>>{};
+    raw.forEach((s,v){out[s]=(v as Map<String,dynamic>).map((k,val)=>MapEntry(k,val.toString()));});
+    _cache[edition]=out;return out;
+  }
+  static Future<String> text(String edition,int surah,int verse) async {
+    final all=await load(edition);final m=all['$surah']??{};
+    if(m.containsKey('$verse'))return m['$verse']!;
+    // Jalalayn sometimes comments on a group of ayahs under the first ayah.
+    for(var v=verse-1;v>=1;v--){if(m.containsKey('$v'))return '${m['$v']}\n\n(هذا التفسير في الجلالين يشرح مجموعة الآيات بدءاً من الآية $v)';}
+    return 'لا يوجد نص تفسير لهذه الآية في هذه الطبعة.';
+  }
+}
+class TafsirPage extends StatefulWidget{final int surah;final int verse;const TafsirPage({super.key,this.surah=1,this.verse=1});@override State<TafsirPage> createState()=>_TafsirPageState();}
+class _TafsirPageState extends State<TafsirPage>{
+  late int surah=widget.surah;late int verse=widget.verse;String edition='muyassar';String query='';
+  List<(int,int,String)> results=[];bool searching=false;
+  String get editionName=>edition=='muyassar'?'التفسير الميسّر':'تفسير الجلالين';
+  Future<void> _search() async {
+    final q=query.trim();if(q.isEmpty){setState(()=>results=[]);return;}
+    final m=RegExp(r'^(\d{1,3})\s*[:：\-\s]\s*(\d{1,3})$').firstMatch(q);
+    if(m!=null){final s=int.parse(m.group(1)!),v=int.parse(m.group(2)!);
+      if(s>=1&&s<=114&&v>=1&&v<=quran.getVerseCount(s)){setState((){surah=s;verse=v;results=[];});return;}}
+    // surah name + optional ayah number
+    for(var s=1;s<=114;s++){if(normalize(q).contains(normalize(quran.getSurahNameArabic(s)))){
+      final num=RegExp(r'(\d+)').firstMatch(q);final v=num==null?1:int.parse(num.group(1)!).clamp(1,quran.getVerseCount(s));
+      setState((){surah=s;verse=v;results=[];});return;}}
+    setState(()=>searching=true);
+    final all=await TafsirData.load('muyassar');final nq=normalize(q);final out=<(int,int,String)>[];
+    for(var s=1;s<=114&&out.length<60;s++){
+      for(var v=1;v<=quran.getVerseCount(s)&&out.length<60;v++){
+        final ayah=verseTextClean(s,v);final taf=all['$s']?['$v']??'';
+        if(normalize(ayah).contains(nq)||normalize(taf).contains(nq))out.add((s,v,ayah));
+      }
+    }
+    if(mounted)setState((){results=out;searching=false;});
+  }
+  void _move(int d){var v=verse+d,s=surah;
+    if(v>quran.getVerseCount(s)){if(s<114){s++;v=1;}else{v=quran.getVerseCount(s);}}
+    if(v<1){if(s>1){s--;v=quran.getVerseCount(s);}else{v=1;}}
+    setState((){surah=s;verse=v;});}
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:'التفاسير الكاملة',body:ListView(padding:const EdgeInsets.all(14),children:[
+    const Card(child:Padding(padding:EdgeInsets.all(14),child:Text('تفسير كامل لكل آيات القرآن الكريم دون إنترنت: التفسير الميسّر (مجمع الملك فهد) لكل 6236 آية، وتفسير الجلالين للمحلي والسيوطي. ابحث برقم مثل 2:255 أو باسم السورة ورقم الآية أو بكلمة من الآية أو التفسير.',style:TextStyle(height:1.8,fontSize:16)))),
+    const SizedBox(height:10),
+    Row(children:[Expanded(child:TextField(decoration:const InputDecoration(hintText:'ابحث: 2:255 أو البقرة 255 أو كلمة...',border:OutlineInputBorder(),prefixIcon:Icon(Icons.search)),
+      onChanged:(v)=>query=v,onSubmitted:(_)=>_search())),
+      const SizedBox(width:8),FilledButton(onPressed:_search,child:Text(searching?'...':'بحث'))]),
+    if(results.isNotEmpty)...[const SizedBox(height:10),
+      Text('نتائج البحث (${results.length})',style:const TextStyle(fontWeight:FontWeight.bold,color:green)),
+      for(final r in results)Card(child:ListTile(title:Text('${quran.getSurahNameArabic(r.$1)} - الآية ${r.$2}'),
+        subtitle:Text(r.$3,maxLines:2,overflow:TextOverflow.ellipsis),
+        onTap:()=>setState((){surah=r.$1;verse=r.$2;results=[];})))],
+    const SizedBox(height:12),
+    Row(children:[
+      Expanded(flex:3,child:DropdownButtonFormField<int>(value:surah,decoration:const InputDecoration(labelText:'السورة',border:OutlineInputBorder()),
+        items:List.generate(114,(i)=>DropdownMenuItem(value:i+1,child:Text('${i+1}. ${quran.getSurahNameArabic(i+1)}'))),
+        onChanged:(v){if(v!=null)setState((){surah=v;verse=1;});})),
+      const SizedBox(width:8),
+      Expanded(flex:2,child:DropdownButtonFormField<int>(value:verse,decoration:const InputDecoration(labelText:'الآية',border:OutlineInputBorder()),
+        items:List.generate(quran.getVerseCount(surah),(i)=>DropdownMenuItem(value:i+1,child:Text('الآية ${i+1}'))),
+        onChanged:(v){if(v!=null)setState(()=>verse=v);})),
+    ]),
+    const SizedBox(height:10),
+    SegmentedButton<String>(segments:const [
+      ButtonSegment(value:'muyassar',icon:Icon(Icons.menu_book),label:Text('التفسير الميسّر')),
+      ButtonSegment(value:'jalalayn',icon:Icon(Icons.auto_stories),label:Text('تفسير الجلالين'))],
+      selected:{edition},onSelectionChanged:(v)=>setState(()=>edition=v.first)),
+    const SizedBox(height:12),
+    Card(color:S.dark?const Color(0xFF1E1E1E):const Color(0xFFFFFBEB),child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
+      Text('سورة ${quran.getSurahNameArabic(surah)} - الآية $verse',style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:green)),
+      const SizedBox(height:10),
+      Text('﴿${verseTextClean(surah,verse)}﴾',textAlign:TextAlign.center,style:TextStyle(fontSize:S.fontSize,height:2)),
+      Wrap(alignment:WrapAlignment.center,spacing:8,children:[
+        FilledButton.icon(onPressed:()=>playAyahAudio(context,surah,verse),icon:const Icon(Icons.play_arrow),label:const Text('استماع للآية')),
+        OutlinedButton.icon(onPressed:()=>player.pause(),icon:const Icon(Icons.pause),label:const Text('إيقاف')),
+        OutlinedButton.icon(onPressed:()=>copyText(context,'﴿${verseTextClean(surah,verse)}﴾ [${quran.getSurahNameArabic(surah)} $verse]'),icon:const Icon(Icons.share),label:const Text('نسخ')),
+      ]),
+    ]))),
+    const SizedBox(height:10),
+    FutureBuilder<String>(future:TafsirData.text(edition,surah,verse),builder:(c,snap){
+      if(!snap.hasData)return const Padding(padding:EdgeInsets.all(30),child:Center(child:CircularProgressIndicator()));
+      return Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(editionName,style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold,color:green)),
+        const SizedBox(height:10),
+        SelectableText(snap.data!,style:const TextStyle(fontSize:18,height:2)),
+        const SizedBox(height:12),
+        Text(edition=='muyassar'?'المصدر: التفسير الميسّر، مجمع الملك فهد لطباعة المصحف الشريف.':'المصدر: تفسير الجلالين، جلال الدين المحلي وجلال الدين السيوطي.',style:const TextStyle(color:Colors.grey)),
+        OutlinedButton.icon(onPressed:()=>copyText(context,'${verseTextClean(surah,verse)} [${quran.getSurahNameArabic(surah)} $verse]\n\n$editionName:\n${snap.data}'),icon:const Icon(Icons.copy),label:const Text('نسخ الآية والتفسير')),
+      ])));
+    }),
+    const SizedBox(height:10),
+    Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      ElevatedButton.icon(onPressed:()=>_move(-1),icon:const Icon(Icons.arrow_forward),label:const Text('الآية السابقة')),
+      ElevatedButton.icon(onPressed:()=>_move(1),icon:const Icon(Icons.arrow_back),label:const Text('الآية التالية')),
+    ]),
+  ]));
+}
+
+// ---------- Real human dua audio (Hisn al-Muslim recordings) ----------
+class HisnAudio{
+  static List<Map<String,dynamic>>? _items;
+  static Future<List<Map<String,dynamic>>> load() async {
+    if(_items!=null)return _items!;
+    final raw=jsonDecode(await rootBundle.loadString('assets/hisn.json')) as List<dynamic>;
+    _items=raw.map((e)=>Map<String,dynamic>.from(e as Map)).toList();return _items!;
+  }
+  static Future<String?> urlFor(String text) async {
+    // Qur'anic duas: real recitation by Mishary Rashid Alafasy (EveryAyah)
+    const quranic={'ربنا اتنا في الدنيا حسنه':'002201','ربنا لا تزغ قلوبنا':'003008','رب اشرح لي صدري':'020025','ربنا ظلمنا انفسنا':'007023','حسبنا الله ونعم الوكيل':'003173','ربنا افرغ علينا صبرا':'002250','رب ارحمهما كما ربياني صغيرا':'017024'};
+    final n0=normalize(text);
+    for(final e in quranic.entries){if(n0.startsWith(e.key))return 'https://everyayah.com/data/Alafasy_128kbps/${e.value}.mp3';}
+    final items=await load();final nt=normalize(text);final tokens=nt.split(' ').where((e)=>e.length>1).toSet();
+    String? best;double bestScore=0;
+    for(final it in items){
+      final nh=normalize(it['text'].toString());
+      double score;
+      if(nh.contains(nt)||nt.contains(nh))score=1;
+      else{
+        final ht=nh.split(' ').where((e)=>e.length>1).toSet();
+        final inter=tokens.intersection(ht).length;
+        score=inter==0?0:(2*inter)/(tokens.length+ht.length);
+        // short duas fully contained in a recording count as a match
+        if(tokens.isNotEmpty&&inter/tokens.length>=0.9&&tokens.length>=3)score=0.95;
+      }
+      if(score>bestScore){bestScore=score;best=it['audio'].toString();}
+    }
+    return bestScore>=0.72?best:null;
+  }
+}
+class HisnPage extends StatefulWidget{const HisnPage({super.key});@override State<HisnPage> createState()=>_HisnPageState();}
+class _HisnPageState extends State<HisnPage>{String q='';
+  @override Widget build(BuildContext context)=>SimpleScaffold(title:'حصن المسلم - صوت حقيقي',body:Column(children:[
+    const Padding(padding:EdgeInsets.all(14),child:Text('كل الأدعية والأذكار هنا بصوت بشري حقيقي مسجل من حصن المسلم للشيخ سعيد بن علي بن وهف القحطاني، وليس صوت ذكاء اصطناعي. يحتاج التشغيل إلى إنترنت.',textAlign:TextAlign.center,style:TextStyle(height:1.8,fontSize:16))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:TextField(
+      decoration:const InputDecoration(hintText:'ابحث في أدعية حصن المسلم...',border:OutlineInputBorder(),prefixIcon:Icon(Icons.search)),
+      onChanged:(v)=>setState(()=>q=v))),
+    Expanded(child:FutureBuilder<List<Map<String,dynamic>>>(future:HisnAudio.load(),builder:(c,snap){
+      if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+      final items=snap.data!.where((e)=>q.trim().isEmpty||normalize(e['text'].toString()).contains(normalize(q))).toList();
+      return ListView.builder(itemCount:items.length,itemBuilder:(c,i)=>RealAudioCard(
+        text:items[i]['text'].toString(),audioUrl:items[i]['audio'].toString(),
+        subtitle:'حصن المسلم • تكرار ${items[i]['repeat']??1}'));
+    })),
+  ]));
+}
+class RealAudioCard extends StatefulWidget{final String text;final String? subtitle;final String? audioUrl;
+  const RealAudioCard({super.key,required this.text,this.subtitle,this.audioUrl});
+  @override State<RealAudioCard> createState()=>_RealAudioCardState();}
+class _RealAudioCardState extends State<RealAudioCard>{bool playing=false;bool busy=false;String? url;bool checked=false;
+  @override void initState(){super.initState();_resolve();}
+  Future<void> _resolve() async {url=widget.audioUrl??await HisnAudio.urlFor(widget.text);if(mounted)setState(()=>checked=true);}
+  Future<void> _toggle() async {
+    if(url==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يوجد تسجيل بصوت حقيقي لهذا النص بعد، ولن يُستخدم صوت ذكاء اصطناعي. جرّب قسم حصن المسلم.')));return;}
+    if(playing){await player.stop();if(mounted)setState(()=>playing=false);return;}
+    setState(()=>busy=true);
+    try{
+      await player.stop();
+      await player.setAudioSource(AudioSource.uri(Uri.parse(url!),headers:const {'User-Agent':'NoorAlQuran/1.0'})).timeout(const Duration(seconds:25));
+      await player.play();if(mounted)setState(()=>playing=true);
+      player.playerStateStream.firstWhere((s)=>s.processingState==ProcessingState.completed).then((_){if(mounted)setState(()=>playing=false);});
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر تشغيل الصوت الحقيقي، تحقق من الإنترنت ($e)')));
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override Widget build(BuildContext context)=>Card(margin:const EdgeInsets.all(10),child:InkWell(onTap:_toggle,child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
+    Text(widget.text,textAlign:TextAlign.center,style:const TextStyle(fontSize:20,height:1.9)),
+    if(widget.subtitle!=null)...[const SizedBox(height:10),Text(widget.subtitle!,style:const TextStyle(color:Color(0xFF92400E),fontWeight:FontWeight.bold))],
+    const SizedBox(height:8),
+    if(busy||!checked)const CircularProgressIndicator()
+    else Icon(url==null?Icons.volume_off:(playing?Icons.stop_circle:Icons.play_circle),color:url==null?Colors.grey:green,size:36),
+    Text(!checked?'جارٍ البحث عن تسجيل حقيقي...':url==null?'لا يوجد تسجيل حقيقي لهذا النص بعد':playing?'صوت حقيقي - اضغط للإيقاف':'اضغط لسماع صوت حقيقي (حصن المسلم)',
+      textAlign:TextAlign.center,style:TextStyle(color:url==null?Colors.grey:green,fontWeight:FontWeight.bold)),
+  ]))));
+}
