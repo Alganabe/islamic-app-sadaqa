@@ -671,6 +671,27 @@ class TafsirData{
     return 'لا يوجد نص تفسير لهذه الآية في هذه الطبعة.';
   }
 }
+class AsbabData{
+  static Map<String,Map<String,String>>? _cache;
+  static Future<String> text(int surah,int verse) async {
+    if(_cache==null){
+      final b64=await rootBundle.loadString('assets/tafsir/asbab.b64');
+      final raw=jsonDecode(utf8.decode(GZipCodec().decode(base64Decode(b64.trim())))) as Map<String,dynamic>;
+      _cache=raw.map((k,v)=>MapEntry(k,(v as Map<String,dynamic>).map((a,t)=>MapEntry(a,t.toString()))));
+    }
+    return _cache!['$surah']?['$verse']??nuzulShort['$surah:$verse']??
+      'لا يوجد سبب نزول خاص ثابت لهذه الآية في المصادر المعتمدة داخل التطبيق، فلا ننسب لها سبباً بلا مصدر. نزلت في سياق سورتها العام.';
+  }
+}
+class AsbabCard extends StatelessWidget{final int surah;final int verse;const AsbabCard({super.key,required this.surah,required this.verse});
+  @override Widget build(BuildContext context)=>Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    const Text('سبب نزول الآية',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold,color:green)),
+    const SizedBox(height:10),
+    FutureBuilder<String>(future:AsbabData.text(surah,verse),builder:(c,snap)=>
+      SelectableText(snap.data??'جارٍ التحميل...',style:const TextStyle(fontSize:17,height:1.9))),
+    const SizedBox(height:8),
+    const Text('المصدر: صحيح أسباب النزول، دراسة حديثية لإبراهيم محمد العلي، على منهج الواحدي والسيوطي في جمع الروايات. ما لا سبب ثابت له يُذكر صراحة دون اختلاق.',style:TextStyle(color:Colors.grey)),
+  ])));}
 class TafsirPage extends StatefulWidget{final int surah;final int verse;const TafsirPage({super.key,this.surah=1,this.verse=1});@override State<TafsirPage> createState()=>_TafsirPageState();}
 class _TafsirPageState extends State<TafsirPage>{
   late int surah=widget.surah;late int verse=widget.verse;String edition='muyassar';String query='';
@@ -748,6 +769,8 @@ class _TafsirPageState extends State<TafsirPage>{
         OutlinedButton.icon(onPressed:()=>copyText(context,'${verseTextClean(surah,verse)} [${quran.getSurahNameArabic(surah)} $verse]\n\n$editionName:\n${snap.data}'),icon:const Icon(Icons.copy),label:const Text('نسخ الآية والتفسير')),
       ])));
     }),
+    const SizedBox(height:10),
+    AsbabCard(surah:surah,verse:verse),
     const SizedBox(height:10),
     Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       ElevatedButton.icon(onPressed:()=>_move(-1),icon:const Icon(Icons.arrow_forward),label:const Text('الآية السابقة')),

@@ -617,8 +617,8 @@ void showAyahOptions(BuildContext context,int surah,int verse,VoidCallback onBoo
     const SizedBox(height:14),
     const Text('متى / سبب نزولها',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:green)),
     Text('سورة $place.',style:const TextStyle(fontSize:17,height:1.9)),
-    Text(nuzulShort['$surah:$verse']??'لا يثبت في المختصر المتاح داخل التطبيق سبب نزول خاص مشهور لهذه الآية، فلا ننسب لها سبباً بلا مصدر.',style:const TextStyle(fontSize:17,height:1.9)),
-    const Text('المصدر: أسباب النزول للواحدي والسيوطي للآيات المدرجة.',style:TextStyle(color:Colors.grey)),
+    FutureBuilder<String>(future:AsbabData.text(surah,verse),builder:(c,snap)=>SelectableText(snap.data??'جارٍ التحميل...',style:const TextStyle(fontSize:17,height:1.9))),
+    const Text('المصدر: صحيح أسباب النزول لإبراهيم محمد العلي، على منهج الواحدي والسيوطي. ما لا سبب ثابت له يُذكر صراحة.',style:TextStyle(color:Colors.grey)),
   ]))));
 }
 

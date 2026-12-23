@@ -30,3 +30,4 @@ flutter:
     - assets/hisn.json
     - assets/tafsir/muyassar.b64
     - assets/tafsir/jalalayn.b64
+    - assets/tafsir/asbab.b64
