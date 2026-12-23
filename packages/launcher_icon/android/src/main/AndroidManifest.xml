@@ -7,6 +7,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <application>
+        <activity android:name="com.alganabe.launcher_icon.AdhanActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
         <receiver android:name="com.alganabe.launcher_icon.AdhanReceiver" android:exported="false"/>
         <receiver android:name="com.alganabe.launcher_icon.BootReceiver" android:exported="true">
             <intent-filter>

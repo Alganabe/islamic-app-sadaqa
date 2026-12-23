@@ -392,10 +392,12 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage>{double vol=0.8;St
       final v=prefs.getString('adhanVoice')??'qatami'; final md=prefs.getString('adhanMode')??'full';
       final sound=md=='takbirat'?'takbirat_$v':'adhan_$v';
       final when=DateTime.now().add(const Duration(minutes:1));
-      await schedulePrayerNotifications();
-      try{await const MethodChannel('noor.alquran/links').invokeMethod('scheduleAdhan',{'json':jsonEncode([{'id':9999,'time':when.millisecondsSinceEpoch,'title':'تجربة الأذان','sound':sound}]),'append':true});}catch(_){}
-      if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تمت الجدولة، أغلق التطبيق وانتظر دقيقة')));
+      try{await schedulePrayerNotifications();}catch(_){}
+      bool ok=false; try{ok=await const MethodChannel('noor.alquran/links').invokeMethod<bool>('scheduleAdhan',{'json':jsonEncode([{'id':9999,'time':when.millisecondsSinceEpoch,'title':'تجربة الأذان','sound':sound}]),'append':true})??false;}catch(_){}
+      if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ok?'تمت الجدولة، أغلق التطبيق واقفل الشاشة وانتظر دقيقة':'تعذرت الجدولة، فعّل الأذونات بالأسفل')));
     }),
+    ElevatedButton.icon(icon:const Icon(Icons.fullscreen),label:const Text('تفعيل ظهور الأذان ملء الشاشة (مهم)'),onPressed:() async {try{await const MethodChannel('noor.alquran/links').invokeMethod('openSettings',{'type':'fullScreen'});}catch(_){}}),
+    const Padding(padding:EdgeInsets.symmetric(vertical:6),child:Text('فعّل بالترتيب: ١) ظهور ملء الشاشة ٢) الإشعارات ٣) المنبهات الدقيقة ٤) إيقاف تقييد البطارية، ثم جرّب بعد دقيقة واقفل الهاتف.',style:TextStyle(height:1.8,fontWeight:FontWeight.bold))),
     OutlinedButton.icon(icon:const Icon(Icons.alarm_on),label:const Text('تفعيل المنبهات الدقيقة'),onPressed:() async {try{await const MethodChannel('noor.alquran/links').invokeMethod('openSettings',{'type':'exact'});}catch(_){}}),
     OutlinedButton.icon(icon:const Icon(Icons.battery_saver),label:const Text('إيقاف تقييد البطارية عن التطبيق'),onPressed:() async {try{await const MethodChannel('noor.alquran/links').invokeMethod('openSettings',{'type':'battery'});}catch(_){}}),
     OutlinedButton.icon(icon:const Icon(Icons.notifications),label:const Text('إعدادات إشعارات التطبيق'),onPressed:() async {try{await const MethodChannel('noor.alquran/links').invokeMethod('openSettings',{'type':'notifications'});}catch(_){}}),

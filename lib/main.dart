@@ -164,7 +164,7 @@ Future<void> schedulePrayerNotifications() async {
         if(name=='الشروق'||time.isBefore(now)) continue;
         if(!(prefs.getBool('alert_$name')??true)) continue;
         nativeList.add({'id':id,'time':time.millisecondsSinceEpoch,'title':'حان وقت صلاة $name','sound':sound});
-        await notificationsPlugin.zonedSchedule(id++,'حان وقت صلاة $name','الله أكبر، حان الآن وقت صلاة $name',tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.exactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);
+        id++; // native AlarmClock + full-screen popup handles adhan; exact FLN scheduling could throw and block it
       }
     }
   }
@@ -180,7 +180,7 @@ Future<void> schedulePrayerNotifications() async {
         final base=now.add(Duration(days:day));
         final time=DateTime(base.year,base.month,base.day,hour);
         if(time.isBefore(now)) continue;
-        await notificationsPlugin.zonedSchedule(1000+id++,'تذكير بالذكر',dhikrReminders[k++%dhikrReminders.length],tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);
+        try{await notificationsPlugin.zonedSchedule(1000+id++,'تذكير بالذكر',dhikrReminders[k++%dhikrReminders.length],tz.TZDateTime.from(time,tz.local),details,androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,uiLocalNotificationDateInterpretation:UILocalNotificationDateInterpretation.absoluteTime);}catch(_){}
       }
     }
   }

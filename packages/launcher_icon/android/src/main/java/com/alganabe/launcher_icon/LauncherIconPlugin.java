@@ -5,6 +5,9 @@ import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
+import android.app.*;
+import android.os.*;
+import java.util.*;
 import java.util.Locale;
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin;
@@ -48,11 +51,23 @@ public class LauncherIconPlugin implements FlutterPlugin {
             } else if ("stopSpeak".equals(call.method)) {
                 if (tts != null) tts.stop();
                 result.success(true);
+            } else if ("adhanStatus".equals(call.method)) {
+                Map<String,Object> m=new HashMap<>();
+                NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+                m.put("notifications", nm!=null && nm.areNotificationsEnabled());
+                AlarmManager am=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
+                m.put("exact", Build.VERSION.SDK_INT<31 || (am!=null && am.canScheduleExactAlarms()));
+                m.put("fullScreen", Build.VERSION.SDK_INT<34 || (nm!=null && nm.canUseFullScreenIntent()));
+                PowerManager pm=(PowerManager)context.getSystemService(Context.POWER_SERVICE);
+                m.put("battery", pm!=null && pm.isIgnoringBatteryOptimizations(context.getPackageName()));
+                result.success(m);
             } else if ("openSettings".equals(call.method)) {
                 String type = call.argument("type");
                 try {
                     Intent intent;
-                    if ("exact".equals(type) && android.os.Build.VERSION.SDK_INT >= 31) {
+                    if ("fullScreen".equals(type) && android.os.Build.VERSION.SDK_INT >= 34) {
+                        intent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + context.getPackageName()));
+                    } else if ("exact".equals(type) && android.os.Build.VERSION.SDK_INT >= 31) {
                         intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.getPackageName()));
                     } else if ("battery".equals(type)) {
                         intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.getPackageName()));
