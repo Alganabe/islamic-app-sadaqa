@@ -31,6 +31,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".WidgetSettingsActivity" android:exported="false" android:label="إعدادات الويدجت" android:theme="@android:style/Theme.Material.Light.Dialog"/>
         <receiver android:name=".PrayerWidgetProvider" android:exported="true" android:label="الصلاة القادمة">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
