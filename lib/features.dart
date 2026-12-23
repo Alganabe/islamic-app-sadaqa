@@ -35,10 +35,10 @@ class _CircularCountdownCardState extends State<CircularCountdownCard>{Timer? ti
     return Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[
       SizedBox(width:110,height:110,child:Stack(alignment:Alignment.center,children:[
         SizedBox(width:110,height:110,child:CircularProgressIndicator(value:frac,strokeWidth:10,color:gold,backgroundColor:green.withValues(alpha:0.2))),
-        Column(mainAxisSize:MainAxisSize.min,children:[Text(next.$1,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(DateFormat.Hm().format(next.$2))])])),
+        Column(mainAxisSize:MainAxisSize.min,children:[Text(nextPrayerLabel(now,next),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text(DateFormat.Hm().format(next.$2))])])),
       const SizedBox(width:16),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text('المتبقي على ${next.$1}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:green)),
+        Text('المتبقي على ${nextPrayerLabel(now,next)}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:green)),
         Text(countdownText(next.$2.difference(now)),style:const TextStyle(fontSize:30,fontWeight:FontWeight.bold)),
         Text('${hijriDate(now)}\n${gregorianAr(now)}'),
       ])),

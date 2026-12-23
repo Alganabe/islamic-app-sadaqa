@@ -236,16 +236,16 @@ class MainPage extends StatefulWidget{const MainPage({super.key});@override Stat
 class _MainPageState extends State<MainPage>{
   int tab=0;
   @override Widget build(BuildContext context){
-    final pages=[const HomePage(),const PrayerPage(),const MorePage(),const AdhkarPage(),const QuranPage()];
+    final pages=[const HomePage(),const MorePage(),const AdhkarPage(),const QuranPage()];
     return Scaffold(
       appBar:AppBar(centerTitle:true,title:Text(t('appName'),style:const TextStyle(fontWeight:FontWeight.bold)),
         actions:[IconButton(icon:const Icon(Icons.settings),tooltip:t('settings'),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsPage())))]),
       drawer:Drawer(child:ListView(children:[
         DrawerHeader(decoration:BoxDecoration(gradient:LinearGradient(colors:bgColors)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.nightlight_round,color:gold,size:48),Text(t('appName'),style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.bold))])),
         ListTile(leading:const Icon(Icons.home),title:Text(t('home')),onTap:(){setState(()=>tab=0);Navigator.pop(context);}),
-        ListTile(leading:const Icon(Icons.menu_book),title:Text(t('quran')),onTap:(){setState(()=>tab=4);Navigator.pop(context);}),
+        ListTile(leading:const Icon(Icons.menu_book),title:Text(t('quran')),onTap:(){setState(()=>tab=3);Navigator.pop(context);}),
         ListTile(leading:const Icon(Icons.headphones),title:Text(t('audio')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const AudioPage()));}),
-        ListTile(leading:const Icon(Icons.access_time),title:Text(t('prayer')),onTap:(){setState(()=>tab=1);Navigator.pop(context);}),
+        ListTile(leading:const Icon(Icons.access_time),title:Text(t('prayer')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const PrayerPage()));}),
         ListTile(leading:const Icon(Icons.format_quote),title:Text(t('hadith')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const HadithPage()));}),
         ListTile(leading:const Icon(Icons.volunteer_activism),title:Text(t('duas')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const DuasPage()));}),
         ListTile(leading:const Icon(Icons.support_agent),title:Text(t('contact')),onTap:(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const ContactPage()));}),
@@ -254,7 +254,6 @@ class _MainPageState extends State<MainPage>{
       body:pages[tab],
       bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:[
         NavigationDestination(icon:const Icon(Icons.explore),label:'استكشف'),
-        NavigationDestination(icon:const Icon(Icons.access_time),label:t('prayer')),
         NavigationDestination(icon:const Icon(Icons.grid_view),label:t('more')),
         NavigationDestination(icon:const Icon(Icons.wb_sunny),label:t('adhkar')),
         NavigationDestination(icon:const Icon(Icons.menu_book),label:t('quran')),
@@ -278,9 +277,11 @@ String hijriDate(DateTime date){
 
 
 (String,DateTime) nextPrayer(DateTime now){
-  for(final e in prayerList(now)){ if(e.$2.isAfter(now)) return e; }
+  for(final e in prayerList(now)){ if(e.$1!='الشروق'&&e.$2.isAfter(now)) return e; }
   final f=prayerList(now.add(const Duration(days:1))).first; return f;
 }
+String nextPrayerLabel(DateTime now,(String,DateTime) next)=>
+  next.$2.day!=now.day?'${next.$1} غداً':next.$1;
 int iqamaOffset(String name)=>switch(name){'الفجر'=>20,'الظهر'=>15,'العصر'=>15,'المغرب'=>10,'العشاء'=>15,_=>0};
 String gregorianAr(DateTime d){
   const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -309,7 +310,7 @@ class _LiveClockHeaderState extends State<LiveClockHeader>{
       Text('﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾',textAlign:TextAlign.center,style:TextStyle(color:S.dark?gold:const Color(0xFF92400E),fontSize:17,height:1.7)),
       const SizedBox(height:10),
       Container(padding:const EdgeInsets.symmetric(horizontal:18,vertical:10),decoration:BoxDecoration(color:S.dark?const Color(0xFF1E3A32):const Color(0xFFE6F4EA),borderRadius:material.BorderRadius.circular(16),border:Border.all(color:gold)),
-        child:Text('الصلاة القادمة: ${next.$1}  ${DateFormat.Hm().format(next.$2)}\nالمتبقي: ${countdownText(next.$2.difference(now))}',
+        child:Text('الصلاة القادمة: ${nextPrayerLabel(now,next)}  ${DateFormat.Hm().format(next.$2)}\nالمتبقي: ${countdownText(next.$2.difference(now))}',
           textAlign:TextAlign.center,style:TextStyle(color:S.dark?Colors.white:green,fontSize:19,fontWeight:FontWeight.bold,height:1.6))),
     ]);
   }
@@ -668,12 +669,6 @@ class _PrayerPageState extends State<PrayerPage>{
   String? error; bool busy=false;
   @override Widget build(BuildContext context)=>SimpleScaffold(title:t('prayer'),body:ListView(padding:const EdgeInsets.all(18),children:[
     const LiveClockHeader(),const SizedBox(height:16),const PrayerTable(),const SizedBox(height:12),
-    ElevatedButton.icon(onPressed:busy?null:()async{setState(()=>busy=true);error=await detectLocation();if(mounted)setState(()=>busy=false);},icon:const Icon(Icons.my_location),label:Text(t('autoLocation'))),
-    if(error!=null)Padding(padding:const EdgeInsets.all(8),child:Text(error!,style:const TextStyle(color:Colors.red))),
-    const SizedBox(height:12),
-    DropdownButtonFormField<String>(value:cities.any((c)=>c.$1==S.city)?S.city:null,decoration:InputDecoration(labelText:t('location'),border:const OutlineInputBorder()),
-      items:cities.map((c)=>DropdownMenuItem(value:c.$1,child:Text(c.$1))).toList(),
-      onChanged:(v)async{final c=cities.firstWhere((e)=>e.$1==v);updateSettings((s){s.city=c.$1;s.lat=c.$2;s.lng=c.$3;});await schedulePrayerNotifications();setState((){});}),
     SwitchListTile(title:Text(t('notifications')),value:S.notifications,onChanged:(v)async{updateSettings((s)=>s.notifications=v);await schedulePrayerNotifications();setState((){});}),
   ]));
 }
